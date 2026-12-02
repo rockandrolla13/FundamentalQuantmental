@@ -1,6 +1,6 @@
 # Plan: improve the HY Analyst pipeline
 
-Date: 2026-12-02. Status: plan approved for writing; no code changed yet. Rules: `docs/framework.md` R11 to R14, F6.11 to F6.14, G10 to G13, F13.9 to F13.12, F14 and F15. Decision page: `docs/decisions/2026-12-02-pipeline-review.md`. Sources: `research/notes/2026-12-02-pipeline-review-sources.md`.
+Date: 2026-12-02. Status: plan approved for writing; no code changed yet. Rules: `docs/framework.md` R11 to R14, F6.11 to F6.14, G10 to G13, F13.9 to F13.12, F14 and F15. Decision pages: `docs/decisions/2026-12-02-pipeline-review.md`, `docs/decisions/2026-12-02-street-weighting.md`. Target flow: `docs/writeup/hy_analyst_flow.tex` and its figure `docs/writeup/figures/hy_analyst_flow.png`. Sources: `research/notes/2026-12-02-pipeline-review-sources.md`.
 
 ## 1. The finding in one paragraph
 
@@ -23,16 +23,17 @@ The 2012 European single-name work gives a warning from the past: its cheap-rich
 
 ## 3. The improved flow
 
-The photo of the current design has nine boxes. The new flow has sixteen stages (F14). The changes against the photo:
+The target flow is the design note `docs/writeup/hy_analyst_flow.tex`, with sixteen changes (C1 to C16) and the order of framework F14. The changes against the first diagram:
 
-1. Add stage 0, a universe screen: spread bucket by sector, and the sector sensitivity to macro drivers (2012 spec and `Macro to Micro_Sector Level.xlsm`).
-2. Split "Size the claims" into three: can it pay (stage 4), read the documents and the owner (stage 5), size the claims (stage 6).
-3. Add a consistency check (stage 9) that blocks the memo before any prose.
-4. Freeze the own view (stage 10) with the PD from base rates, a pre-mortem and three dated kill criteria.
-5. Add a bond choice (stage 11) across the issuer's own tranches.
-6. Rebuild the counterparty review (stage 14): a different model family or a different information set, a checklist and a recompute tool.
-7. Let the synthesis change the view for a broken rule or an internal contradiction, not only for a missed fact or a wrong number (F14.8).
-8. Close the loop: call record, Brier score, golden set, defect log (F13.9, F13.10, F13.7).
+1. Frame the business runs first. The archetype sets the rules for every later step.
+2. New steps: owner and policy (willingness to pay), read the documents, pick the bond, postmortem.
+3. Liquidity splits from the claims. Each case owns its liquidity path, and the cases give the PD.
+4. Value uses the claims at the default date: the revolver drawn and prior-rank debt added.
+5. A price firewall hides prices, spreads, agency ratings and the equity price until step 11.
+6. A second blind agent from another model family runs in parallel and gives the noise of the view.
+7. The street is typed: facts, numbers and opinions. Numbers are weighted against ours by record, herd and overlap. Opinions never enter the view (F14.12, change C16).
+8. Code checks: tie-outs T1 to T12 for the arithmetic, invariants I1 to I8 for the direction (F15).
+9. Add stage 0, a universe screen: spread bucket by sector and sector sensitivity to macro drivers. This comes from the 2012 work and is not in the design note.
 
 ## 4. Steps of improvement
 
@@ -64,20 +65,20 @@ Do the phases in order. Each step ends with a test that would have failed on the
 16. **Add stage 11, pick the bond.** Compare the issuer's tranches on rank, call terms, liquidity and price. Time: 3 hours.
 17. **Ban "open question" in a full memo for more than two judgement fields (I8).** A memo that cannot fill them becomes a screening memo and says so. Time: 1 hour.
 
-### Phase 4. Decide once, then review (about 2 days)
+### Phase 4. Decide once, then review (about 3 days)
 
 18. **Replace `combined_view` as the call (R14).** Method groups fill rows of the thesis-versus-implied table. The gate of F9 makes the call. Keep the combined number as a rank only. Time: 4 hours.
-19. **Freeze the own view (F14.6).** Write the stage 10 record with a hash: PD, recovery, thesis, pre-mortem, three kill criteria. Time: 2 hours.
+19. **Build the two firewalls and the vintages (F14.5, F14.6).** Add the visibility matrix to the work order, a scan of every prompt for excluded fields, and the hashed vintages `v_blind`, `v_pre`, `v_final`. Time: 4 hours.
 20. **Add the variant view row (G13)** and the catalyst with a date (G2). Time: 2 hours.
-21. **Add stage 13, read the street,** after the frozen view. Store consensus with its dispersion and each house's call. Time: 4 hours.
-22. **Add stage 14, the counterparty reviewer,** on a different model family, with the raw documents first, then the draft, a checklist from F13 rubric items 1 to 10, and a recompute tool. Time: 4 hours.
-23. **Add stage 15, synthesis by the F14.8 rule.** Every change cites its fact, number, rule or contradiction. Time: 2 hours.
+21. **Add step 13, read the street (F14.12).** Type each item. Store consensus with its dispersion and each house's call. Weight street numbers per quantity with the bias, herd and overlap corrections. Hold opinions out of the view. Add tie-out T12. Time: 1 day.
+22. **Add the second blind agent (step 10) and the critique (step 14)** on a different model family, with K runs for `sigma_view`, a checklist from the F13 rubric and a recompute tool. Time: 1 day.
+23. **Add step 15, synthesis by the F14.8 rule.** Five reasons for a change, one log line each. Rerun F15 after every change. Time: 2 hours.
 
 ### Phase 5. Measure and learn (ongoing, first pass about 2 days)
 
 24. **Build the golden set (F13.10).** Ten to twenty resolved credits: defaults, LME cases, refinancings, quiet maturities. Freeze `available_at`. Choose decision dates after the model's training cutoff for the language-model stages (F14.11). Time: 1 day.
 25. **Store every call (F13.9)** and score the Brier each quarter, by rating and phase.
-26. **Run the paired blind test of F13** on the golden set: old pipeline against new. Keep a change only if the rubric rises and no outcome measure falls.
+26. **Run the paired blind test of F13** on the golden set: old pipeline against new. Keep a change only if the rubric rises and no outcome measure falls. Run the design note's experiments E1 (price firewall) and E2 (value of the street) on dates after the model cutoff.
 27. **Keep the defect log (F13.7).** Each miss names the rule that would have caught it.
 
 ## 5. What we take from the 2012 European single-name work

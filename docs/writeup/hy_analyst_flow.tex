@@ -1,0 +1,767 @@
+\documentclass[10pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[a4paper,margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{booktabs,tabularx,array}
+\usepackage{enumitem}
+\usepackage{microtype}
+\usepackage{tikz}
+\usetikzlibrary{calc,arrows.meta,fit,backgrounds}
+\usepackage{caption}
+\usepackage{float}
+\usepackage[hidelinks]{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt plus 1pt}
+\renewcommand{\arraystretch}{1.22}
+
+% ---------------------------------------------------------------- colours
+% suffix L = line, F = fill, T = text
+\definecolor{newL}{HTML}{0F6E56}\definecolor{newF}{HTML}{E1F5EE}\definecolor{newT}{HTML}{085041}
+\definecolor{chgL}{HTML}{A8650F}\definecolor{chgF}{HTML}{FAEEDA}\definecolor{chgT}{HTML}{633806}
+\definecolor{movL}{HTML}{534AB7}\definecolor{movF}{HTML}{EEEDFE}\definecolor{movT}{HTML}{3C3489}
+\definecolor{keptL}{HTML}{5F5E5A}\definecolor{keptF}{HTML}{F1EFE8}\definecolor{keptT}{HTML}{444441}
+\definecolor{ink}{HTML}{1B1B1A}\definecolor{bodyink}{HTML}{3A3A38}
+\definecolor{lineink}{HTML}{5F5E5A}\definecolor{labink}{HTML}{55544F}
+
+% ---------------------------------------------------------------- macros
+\newcommand{\tagpill}[2]{{\setlength{\fboxsep}{1.7pt}\colorbox{#1L}{\textcolor{white}{\sffamily\bfseries\fontsize{5.6}{6}\selectfont #2}}}}
+\newcommand{\TNEW}{\tagpill{new}{NEW}}
+\newcommand{\TCHG}{\tagpill{chg}{CHANGED}}
+\newcommand{\TMOV}{\tagpill{mov}{MOVED}}
+\newcommand{\TSPL}{\tagpill{mov}{SPLIT}}
+\newcommand{\TKEPT}{\tagpill{kept}{KEPT}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\Corr}{\operatorname{Corr}}
+\newcommand{\LGD}{\mathrm{LGD}}
+\newcommand{\PD}{\mathrm{PD}}
+
+% spec list: Reads / Emits / Rules / Checks
+\newlist{speclist}{description}{1}
+\setlist[speclist]{style=multiline,leftmargin=1.55cm,font=\normalfont\bfseries,itemsep=2pt,topsep=2pt,parsep=0pt}
+\newlist{rules}{enumerate}{1}
+\setlist[rules]{label=\textbf{R\arabic*},leftmargin=*,widest=R6,nosep,topsep=0pt,itemsep=1.5pt}
+\newcommand{\stepmeta}[3]{{\small #1\quad Change #2.\quad Source: #3.}\par\vspace{-2pt}}
+
+% figure: one step
+% #1 colour key, #2 tag, #3 number, #4 title, #5 what it does, #6 change line
+\newcommand{\stepbody}[6]{%
+  \tagpill{#1}{#2}\hspace{3.5pt}{\fontsize{8.6}{9.6}\selectfont\bfseries\color{ink}#3\hspace{4pt}#4}\par\vspace{2pt}%
+  #5\par\vspace{1.2pt}%
+  {\color{#1T}#6\par}}
+\newcommand{\stepbodynarrow}[6]{%
+  \tagpill{#1}{#2}\par\vspace{2.5pt}{\fontsize{8.6}{9.6}\selectfont\bfseries\color{ink}#3\hspace{4pt}#4\par}\vspace{2pt}%
+  #5\par\vspace{1.2pt}%
+  {\color{#1T}#6\par}}
+% background box behind a text node: #1 name, #2 colour key, #3 bottom reference
+\newcommand{\bg}[3]{\begin{scope}[on background layer]
+  \node[draw=#2L,fill=#2F,line width=0.6pt,rounded corners=2.5pt,inner sep=0pt,
+        fit={(#1T.north west) (#1T.east |- #3)}] (#1) {};\end{scope}}
+\newcommand{\WA}{5.4cm}    % column A and B
+\newcommand{\WW}{11.4cm}   % wide box
+\newcommand{\WC}{3.0cm}    % column C
+\newcommand{\WF}{15.0cm}   % full width
+\newcommand{\flowgap}{0.34}
+\newcommand{\flowfgap}{0.84}
+
+\begin{document}
+
+{\LARGE\bfseries HY Research Analyst: Proposed Flow\par}
+\vspace{3pt}
+{\large Design note. Sixteen changes against the current flow\par}
+\vspace{2pt}
+{\small 2 December 2026\par}
+\vspace{2pt}\hrule\vspace{6pt}
+
+% =================================================================
+\section{Summary}
+
+The current flow rests on one sound rule: the analyst forms its own view before it reads other views.
+This note extends that rule and repairs the order of work.
+It makes sixteen changes (Table~\ref{tab:changes}). Three carry most of the value.
+
+\begin{itemize}[nosep,leftmargin=1.2em]
+  \item \textbf{C6} hides the price until the own view exists.
+  \item \textbf{C5} values each bond against the claims at the default date, not the claims of today.
+  \item \textbf{C3} adds a step for the documents.
+\end{itemize}
+
+Changes C1 to C14 match the review of 2 December. C15 appeared only on the diagram. C16, the weighting of street numbers, was added on 2 December after the review (framework F14.12).
+Before any change is built, fix the four arithmetic defects D1 to D4 of the plan \texttt{docs/plans/2026-12-02-pipeline-improvement.md}. The flow cannot repair a wrong number that the engine makes by design.
+The rules of each step stay in the methodology (M) and the framework (F2 to F13) of 22 October 2026.
+The baseline is the flow diagram of 2 December. A change that the code already has needs no work.
+
+\begin{table}[H]
+\footnotesize
+\begin{tabularx}{\textwidth}{@{}l l l X c@{}}
+\toprule
+\textbf{ID} & \textbf{Step} & \textbf{Tag} & \textbf{Change} & \textbf{Order} \\
+\midrule
+C1  & 2\enspace Frame the business     & \TMOV  & Runs first. The archetype sets the rules below it. & 1 \\
+C2  & 3\enspace Owner and policy       & \TNEW  & Adds the owner, the financial policy, and the event risk. & 4 \\
+C3  & 4\enspace Read the documents     & \TNEW  & Adds the entity map, baskets, covenants, calls, and puts. & 2 \\
+C4  & 6, 7\enspace Claims, liquidity   & \TSPL  & Splits liquidity from claims. The cases own the liquidity path. & 4 \\
+C5  & 9\enspace Value the company      & \TCHG  & Values against the claims at the default date. & 2 \\
+C6  & Price firewall                   & \TNEW  & Hides price, spread, and agency rating above the gate. & 2 \\
+C7  & 10\enspace Second blind view     & \TMOV  & Runs in parallel above both firewalls. Gives the noise. & 3 \\
+C8  & 1\enspace Work order             & \TCHG  & Feeds past forecast errors as facts. Holds the old view back. & 4 \\
+C9  & 11\enspace Price the view        & \TCHG  & Replaces ``Gate and decide''. Own numbers against implied. & 3 \\
+C10 & 12\enspace Pick the bond         & \TNEW  & Selects the tranche. Requires catalyst, invalidation, size. & 3 \\
+C11 & 13\enspace Read the street       & \TCHG  & Types each item: fact, number, or view. & 4 \\
+C12 & 15\enspace Report synthesis      & \TCHG  & Five reasons for a change, one log line each. Stores three vintages. & 1 \\
+C13 & Tie-out checks                   & \TNEW  & Code checks the arithmetic after each step. & 1 \\
+C14 & 16\enspace Postmortem            & \TNEW  & Scores the cases, the calls, and each bank by quantity. Feeds the weights of the next run. & 5 \\
+C15 & 5\enspace Normalise earnings     & \TCHG  & Emits three EBITDA numbers and free cash flow. & 4 \\
+C16 & 13\enspace Read the street       & \TCHG  & Weights street numbers against ours by record, herd, and overlap. Opinions stay out. & 4 \\
+\midrule
+--  & Street firewall                  & \TKEPT & No change. No bank research is read above this line. & -- \\
+\bottomrule
+\end{tabularx}
+\caption{The changes. Step numbers match Figure~\ref{fig:flow} and the subsections of Section~\ref{sec:steps}. ``Order'' is the build order of Section~\ref{sec:order}.}
+\label{tab:changes}
+\end{table}
+
+% =================================================================
+\section{The proposed flow}
+
+Figure~\ref{fig:flow} shows the flow. Read it as follows.
+
+\begin{itemize}[nosep,leftmargin=1.2em]
+  \item Each step has a tag and one line that states the change. A new step has a ``Why'' line.
+  \item A dashed line is a firewall. No step above the line reads the data named on the line.
+  \item The right rail carries the second view to the gate and to the critique. The left rail returns scores to the next run.
+  \item Each step reads all steps above it. The arrows show only the main hand-offs.
+\end{itemize}
+
+% ---------------------------------------------------------------- figure
+\clearpage
+\newgeometry{left=2.3cm,right=2.3cm,top=1.5cm,bottom=1.7cm}
+\begin{center}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  txt/.style={inner sep=3.6pt,text width=#1-7.2pt,align=left,anchor=north west,
+              font={\sffamily\fontsize{7}{8.5}\selectfont\hyphenpenalty=10000 \exhyphenpenalty=10000 },text=bodyink},
+  arr/.style={-{Latex[length=4.2pt,width=3.6pt]},line width=0.6pt,draw=lineink,shorten >=0.6pt,shorten <=0.6pt},
+  lab/.style={font=\sffamily\itshape\fontsize{6.3}{7}\selectfont,text=labink,inner sep=2pt},
+  fw/.style={dash pattern=on 4pt off 2.5pt,line width=0.8pt}]
+
+% legend
+\node[anchor=south west,inner sep=0pt,font=\sffamily\fontsize{7}{8.5}\selectfont,text=bodyink] at (0,0.28)
+  {\TNEW\ new\quad\TCHG\ changed\quad\TMOV\ \TSPL\ moved or split\quad\TKEPT\ kept\quad
+   \tikz[baseline=-2.5pt]{\draw[dash pattern=on 4pt off 2.5pt,line width=0.8pt,draw=lineink](0,0)--(0.8,0);}\ firewall};
+
+% 1 work order
+\node[txt=\WF] (workT) at (0,0) {\stepbody{chg}{CHANGED}{1}{Work order}
+  {Loads the facts as known on the date. Runs each step in order.}
+  {\textbf{Change:} holds back the price, the spread, and the agency rating. Adds the forecast errors of the last report as facts.}};
+\bg{work}{chg}{workT.south}
+
+% row 1
+\node[txt=\WA] (frameT) at ($(work.south west)+(0,-\flowgap)$) {\stepbody{mov}{MOVED}{2}{Frame the business}
+  {What it sells, what breaks it. Archetype and peer set.}
+  {\textbf{Change:} runs first, not in parallel. The archetype sets the add-back rules and the claim rules.}};
+\node[txt=\WA] (ownerT) at ($(frameT.north west)+(6.0,0)$) {\stepbody{new}{NEW}{3}{Owner and policy}
+  {Owner, sponsor record, leverage target, payouts, M\&A.}
+  {\textbf{Why:} covers willingness, not only ability. Feeds event risk and the liability-management odds.}};
+\node[inner sep=0pt,fit=(frameT)(ownerT)] (rowa) {};
+\bg{frame}{mov}{rowa.south}\bg{owner}{new}{rowa.south}
+
+% column C
+\node[txt=\WC] (secondT) at ($(frameT.north west)+(12.0,0)$) {\stepbodynarrow{mov}{MOVED}{10}{Second blind view}
+  {A second agent builds its own view from the same facts, in parallel. It sees no draft.}
+  {\textbf{Change:} was below the street line. Use another model family. $K$ runs give $\sigma_{\mathrm{view}}$, the noise of the view.}};
+
+% row 2
+\node[txt=\WA] (normT) at ($(rowa.south west)+(0,-\flowgap)$) {\stepbody{chg}{CHANGED}{5}{Normalise earnings}
+  {Add-backs, earnings quality, cash.}
+  {\textbf{Change:} emits three EBITDA numbers (analyst, company, covenant) and free cash flow, not one EBITDA.}};
+\node[txt=\WA] (docsT) at ($(normT.north west)+(6.0,0)$) {\stepbody{new}{NEW}{4}{Read the documents}
+  {Entity map, guarantors, baskets, required lenders, calls, puts.}
+  {\textbf{Why:} sets covenant EBITDA, the room for prior-rank debt, and the correct spread measure.}};
+\node[inner sep=0pt,fit=(normT)(docsT)] (rowb) {};
+\bg{norm}{chg}{rowb.south}\bg{docs}{new}{rowb.south}
+
+% row 3
+\node[txt=\WA] (claimsT) at ($(rowb.south west)+(0,-\flowgap)$) {\stepbody{chg}{CHANGED}{6}{Size the claims}
+  {Rank and allowed claims, entity by entity, as of today.}
+  {\textbf{Change:} liquidity moves out. Step 9 rebuilds the claims at the default date.}};
+\node[txt=\WA] (liqT) at ($(claimsT.north west)+(6.0,0)$) {\stepbody{mov}{SPLIT}{7}{Liquidity and the wall}
+  {Sources and uses today, covenant room, maturities.}
+  {\textbf{Change:} split from step 6. The static view only. Each case computes its own path.}};
+\node[inner sep=0pt,fit=(claimsT)(liqT)] (rowc) {};
+\bg{claims}{chg}{rowc.south}\bg{liq}{mov}{rowc.south}
+
+% cases, value
+\node[txt=\WW] (casesT) at ($(rowc.south west)+(0,-\flowgap)$) {\stepbody{chg}{CHANGED}{8}{Build the cases}
+  {Base, downside, stress, each on a macro path.}
+  {\textbf{Change:} each case carries a probability, a liquidity path, and a covenant test. The cases give PD.}};
+\bg{cases}{chg}{casesT.south}
+\node[txt=\WW] (valueT) at ($(cases.south west)+(0,-\flowgap)$) {\stepbody{chg}{CHANGED}{9}{Value the company}
+  {Enterprise value against debt, tranche by tranche.}
+  {\textbf{Change:} uses the claims at the default date (revolver drawn, baskets used). Gives LGD by tranche.}};
+\bg{value}{chg}{valueT.south}
+\bg{second}{mov}{value.south}
+\node[lab,rotate=90,text=movT] at ($(second.south)+(0,3.0)$) {Parallel track: no contact before the gate};
+
+% firewall 1
+\coordinate (fwa) at ($(value.south west)+(0,-0.5*\flowfgap)$);
+\draw[fw,draw=newL] ($(fwa)+(-0.3,0)$) -- ++(15.5,0);
+\node[anchor=south west,inner sep=1.5pt,font=\sffamily\bfseries\fontsize{7.2}{8.5}\selectfont,text=newT] at ($(fwa)+(0,0.02)$)
+  {\TNEW\ \ No price, spread, or agency rating is read above this line};
+
+% price, pick
+\node[txt=\WW] (priceT) at ($(value.south west)+(0,-\flowfgap)$) {\stepbody{chg}{CHANGED}{11}{Price the view}
+  {Own against implied: $s^{\mathrm{fair}}=\kappa\,\lambda\,\mathrm{LGD}$ against the spread, the rating bucket, the peers.}
+  {\textbf{Change:} was ``Gate and decide''. The price appears here first. A gap counts only above $\sigma_{\mathrm{view}}$.}};
+\bg{price}{chg}{priceT.south}
+\node[txt=\WW] (pickT) at ($(price.south west)+(0,-\flowgap)$) {\stepbody{new}{NEW}{12}{Pick the bond}
+  {The tranche that carries the view: rank, entity, call constraint, curve point.}
+  {\textbf{Why:} the trade is one bond. Each call needs a catalyst date, an invalidation, and a size.}};
+\bg{pick}{new}{pickT.south}
+
+% firewall 2
+\coordinate (fwb) at ($(pick.south west)+(0,-0.5*\flowfgap)$);
+\draw[fw,draw=keptL] ($(fwb)+(-0.3,0)$) -- ++(15.5,0);
+\node[anchor=south west,inner sep=1.5pt,font=\sffamily\bfseries\fontsize{7.2}{8.5}\selectfont,text=keptT] at ($(fwb)+(0,0.02)$)
+  {\TKEPT\ \ No bank research is read above this line};
+
+% street, critique, synthesis, postmortem
+\node[txt=\WW] (streetT) at ($(pick.south west)+(0,-\flowfgap)$) {\stepbody{chg}{CHANGED}{13}{Read the street}
+  {Bank research and the last recommendation. Each item typed: fact, number, opinion.}
+  {\textbf{Change:} numbers are weighted against ours by record, herd, and overlap; zero weight on liquidity, documents, recovery, PD. Opinions never enter the view.}};
+\bg{street}{chg}{streetT.south}
+\node[txt=\WW] (criticT) at ($(street.south west)+(0,-\flowgap)$) {\stepbody{chg}{CHANGED}{14}{Counterparty critique}
+  {The second agent takes the other side and attacks the draft.}
+  {\textbf{Change:} its blind view exists before it reads the draft, so the draft cannot anchor it.}};
+\bg{critic}{chg}{criticT.south}
+\node[txt=\WW] (synthT) at ($(critic.south west)+(0,-\flowgap)$) {\stepbody{chg}{CHANGED}{15}{Report synthesis}
+  {The final view, with the change log.}
+  {\textbf{Change:} five reasons for a change: missed fact, wrong number, rule applied wrong, contradiction, weighted street number. Three vintages.}};
+\bg{synth}{chg}{synthT.south}
+\node[txt=\WW] (postT) at ($(synth.south west)+(0,-\flowgap)$) {\stepbody{new}{NEW}{16}{Postmortem}
+  {Scores the cases, the calls by type, and each bank by quantity and horizon.}
+  {\textbf{Why:} closes the loop. Scores only dates after the model cutoff.}};
+\bg{post}{new}{postT.south}
+
+% tie-out strip
+\node[txt=\WF] (tieT) at ($(post.south west)+(0,-0.42)$) {\stepbody{new}{NEW}{}{\hspace{-4pt}Tie-out checks in code, after every step}
+  {Tie-outs: tranche sum, EBITDA bridge, waterfall, case probabilities. Economic checks: cases keep their order; a worse path never pays more.}
+  {\textbf{Why:} two agents that share a wrong number cannot catch it. Code can.}};
+\bg{tie}{new}{tieT.south}
+
+% arrows: work order to the three tracks
+\draw[arr] (work.south -| frame) -- (frame.north) node[lab,midway,right]{facts};
+\draw[arr] (work.south -| owner) -- (owner.north) node[lab,midway,right]{facts};
+\draw[arr] (work.south -| second) -- (second.north) node[lab,midway,right]{same facts};
+% tier hand-offs
+\draw[arr] (frame.south) -- (norm.north) node[lab,midway,right]{archetype, rules, peers};
+\draw[arr] (owner.south) -- (docs.north) node[lab,midway,right]{intent, event risk};
+\draw[arr] (docs.west) -- (norm.east);
+\draw[arr] (norm.south) -- (claims.north) node[lab,midway,right]{three EBITDAs, free cash};
+\draw[arr] (docs.south) -- (liq.north) node[lab,midway,right]{entity map, baskets, covenants};
+\draw[arr] (claims.south) -- (claims.south |- cases.north) node[lab,midway,right]{claims today};
+\draw[arr] (liq.south) -- (liq.south |- cases.north) node[lab,midway,right]{the wall, sources and uses};
+\draw[arr] (cases.south) -- (value.north) node[lab,midway,right]{cases with probabilities and paths};
+\draw[arr] ($(value.south west)+(8.7,0)$) -- ($(price.north west)+(8.7,0)$) node[lab,pos=0.78,right]{PD, and LGD by tranche};
+\draw[arr] (price.south) -- (pick.north) node[lab,midway,right]{gaps and their noise};
+\draw[arr] ($(pick.south west)+(8.7,0)$) -- ($(street.north west)+(8.7,0)$) node[lab,pos=0.78,right]{draft};
+\draw[arr] (street.south) -- (critic.north) node[lab,midway,right]{draft and street notes};
+\draw[arr] (critic.south) -- (synth.north) node[lab,midway,right]{critique};
+\draw[arr] (synth.south) -- (post.north) node[lab,midway,right]{three vintages, change log};
+% right rail
+\draw[arr,draw=movL] ($(second.south west)+(0.9,0)$) |- (price.east) node[lab,pos=0.75,above,text=movT]{$\sigma_{\mathrm{view}}$};
+\draw[arr,draw=movL] ($(second.south west)+(2.1,0)$) |- (critic.east) node[lab,pos=0.75,above,text=movT]{blind view};
+% left rail
+\draw[arr,draw=newL] (post.west) -- ++(-0.45,0) |- (work.west);
+\node[lab,rotate=90,anchor=south,text=newT] at ($(post.west)!0.5!(work.west)+(-0.47,0)$)
+  {\textbf{NEW} loop: scores, forecast errors, and house weights feed the next run. Facts only, no old view.};
+\end{tikzpicture}
+\captionof{figure}{The proposed flow. Step numbers match the subsections of Section~\ref{sec:steps}.
+The arrow from step 4 to step 5 carries the document definition of covenant EBITDA.}
+\label{fig:flow}
+\end{center}
+\clearpage
+\restoregeometry
+
+% =================================================================
+\section{Why the firewalls matter}
+\label{sec:why}
+
+\subsection{The price}
+
+Let $s^{*}$ be the fair spread. The market spread is $s$. The blind estimate of the analyst is $\hat s_0$.
+\begin{equation}
+  s = s^{*} + \varepsilon, \qquad \hat s_0 = s^{*} + \eta, \qquad \varepsilon \perp \eta, \qquad
+  z_0 = s - \hat s_0 = \varepsilon - \eta .
+\end{equation}
+The trade earns from the reversal of $\varepsilon$. If the spread closes a fraction $\varphi$ of $\varepsilon$ over the horizon,
+the excess return of a long position is $r \approx D_s\,\varphi\,\varepsilon + \xi$, with $D_s$ the spread duration. So
+\begin{equation}
+  \Cov(z_0, r) = D_s\,\varphi\,\sigma_\varepsilon^2 > 0, \qquad
+  \Corr(z_0,\varepsilon) = \frac{\sigma_\varepsilon}{\sqrt{\sigma_\varepsilon^2 + \sigma_\eta^2}} .
+\end{equation}
+The edge depends on the error of the analyst against the noise of the market.
+
+Now let the analyst see $s$ before it forms the estimate. A simple model of the anchor effect is
+\begin{equation}
+  \hat s = w\,s + (1-w)\,\hat s_0, \quad 0 \le w < 1
+  \qquad\Longrightarrow\qquad z = s - \hat s = (1-w)\,z_0 .
+\end{equation}
+Three effects follow.
+
+\begin{enumerate}[leftmargin=1.5em,itemsep=2pt,topsep=2pt]
+  \item \textbf{Constant $w$.} The rank of the names does not change. The scale shrinks by $(1-w)$.
+        A gate in spread units then passes fewer names. A rescale repairs this case. This case is not realistic.
+  \item \textbf{State-dependent $w$.} An extreme price demands an explanation, so the anchor is stronger when the price is extreme.
+        Let $w = w(|z_0|)$ increase in $|z_0|$. Then $z = \bigl(1 - w(|z_0|)\bigr) z_0$ compresses the tails.
+        The names with the largest errors lose the most signal. Signal S1 trades only the tail, $|z| > q_\alpha$, so it loses the most.
+  \item \textbf{Contaminated inputs.} The analyst does not move $\hat s$ directly. It moves the inputs: a lower EBITDA path, a lower multiple, more weight on the stress case.
+        The features $X$ of the fair spread model (M~7.2) then depend on $s$. The model fits $s = f(X) + u$ with $X = X(s)$, and the residual is biased to zero.
+        The conformal band also fails. Split conformal coverage needs calibration scores and live scores from the same mechanism.
+        Blind calibration with price-aware live runs breaks exchangeability.
+\end{enumerate}
+
+\emph{Intuition.} The price is the answer sheet. An analyst that sees it before the work grades its own exam.
+
+The agency rating has the same effect on the model rating. Signal S6 is the model rating minus the agency rating, so it needs a model rating that never saw the agency rating.
+
+The firewall has a cost: the price holds information. The design keeps that information and only delays it.
+Step 11 reads the price and forces a reconcile step. The report must name what the price is wrong about, or it stops as a credit opinion.
+
+\subsection{The street}
+
+Let $v_0$ be the own view and $c$ the consensus. With a herd weight $u$,
+\begin{equation}
+  v = (1-u)\,v_0 + u\,c \qquad\Longrightarrow\qquad g = v - c = (1-u)\,(v_0 - c) .
+\end{equation}
+The consensus gap $g$ shrinks, and signal S3 uses this gap. The errors of the book also become correlated with the errors of the street.
+The current flow has this firewall. Keep it.
+
+\subsection{The noise of the view}
+\label{sec:noise}
+
+One run of an LLM analyst is one draw. Let run $i$ of model family $A$ give
+\begin{equation}
+  \hat s^{A}_i = s^{*} + b_A + e_i, \qquad \Var(e_i) = \sigma_e^2 ,
+\end{equation}
+where $b_A$ is the bias of the family. $K$ runs give the mean $\bar s_A$ and the sample variance $\hat\sigma_e^2$. The error of the mean is
+\begin{equation}
+  \Var(\bar s_A - s^{*}) = \sigma_b^2 + \frac{\sigma_e^2}{K} .
+\end{equation}
+More runs remove run noise only. A second family $B$ gives the only estimate of the bias term.
+If the two biases are independent with equal variance, $\E\bigl[(\bar s_A - \bar s_B)^2\bigr] = 2\sigma_b^2 + 2\sigma_e^2/K$. Across $N$ names,
+\begin{equation}
+  \hat\sigma_b^2 = \max\!\Bigl(0,\; \frac{1}{2N}\sum_{n=1}^{N}\bigl(\bar s_{A,n} - \bar s_{B,n}\bigr)^2 - \frac{\hat\sigma_e^2}{K}\Bigr),
+  \qquad
+  \sigma_{\mathrm{view}}^2 = \hat\sigma_b^2 + \frac{\hat\sigma_e^2}{K} .
+\end{equation}
+Gate G1 then has two parts: $|s - \bar s| > z_\alpha\,\sigma_{\mathrm{view}}$, and the residual is outside the conformal band in at least $m$ of the $K$ runs.
+Start with $K = 5$, $m = 4$, $z_\alpha = 2$. These are defaults, not estimates.
+
+\emph{Intuition.} Agreement between runs of one model is cheap. Agreement between two models that share no draft is evidence.
+
+\emph{Cost.} $K$ runs of the full chain are expensive. Run one pass on every name. Run $K$ passes only on the names that are near or outside the band.
+
+% =================================================================
+\section{Step specifications}
+\label{sec:steps}
+
+Each subsection is one step of Figure~\ref{fig:flow}. ``Reads'' lists the inputs. ``Emits'' lists the outputs. ``Rules'' are the new rules of this note.
+``Checks'' are the tests that stop the run.
+
+\setcounter{subsection}{0}
+% ---- 1
+\subsection{Work order}
+\stepmeta{\TCHG}{C6, C8}{M~3}
+\begin{speclist}
+  \item[Reads] The issuer, the report date $t$, the data store.
+  \item[Emits] One fact pack per stage (Table~\ref{tab:vis}). The forecast-error record of the last report.
+  \item[Rules]
+  \begin{rules}
+    \item Every field carries \code{as\_of} and \code{available\_at}. A step reads a field only if \code{available\_at} $\le t$.
+    \item The pack for steps 2 to 10 excludes the bond, loan, and CDS prices of the issuer, the spreads, the agency ratings, the last recommendation, and all bank research.
+    \item The forecast-error record holds numbers only: the forecast, the actual, and the error for each line of the last report. It holds no text of the last report.
+  \end{rules}
+  \item[Checks] A test scans every prompt above each firewall for an excluded field.
+\end{speclist}
+
+% ---- 2
+\subsection{Frame the business}
+\stepmeta{\TMOV}{C1}{F2}
+\begin{speclist}
+  \item[Reads] Filings, transcripts, peer fundamentals.
+  \item[Emits] \code{archetype} (A1 to A8), \code{modifiers}, \code{peer\_set}, the five lines, and \code{breakpoints}: the two or three variables that break the business, each with a threshold.
+  \item[Rules]
+  \begin{rules}
+    \item This step runs before every other step of analysis.
+    \item The archetype selects the add-back rules (F3), the claim rules (F5), the recession template (F6), and the valuation method (F7).
+    \item The peer set is fixed here, not at the gate. The same peers then serve margins, add-backs, and multiples.
+  \end{rules}
+  \item[Checks] Each later step records the archetype that it used. A mismatch is a defect.
+\end{speclist}
+
+% ---- 3
+\subsection{Owner and policy}
+\stepmeta{\TNEW}{C2}{M~4.4, F11}
+\begin{speclist}
+  \item[Reads] Ownership, board, sponsor history, the stated leverage target, the payout and M\&A record, management incentives.
+  \item[Emits] \code{owner\_type}; the target leverage $L^{*}$; \code{sponsor\_record} (dividend recaps, drop-downs, uptiers); an event table for the horizon: buyout, debt-funded M\&A, special dividend, buyback, equity support.
+  \item[Rules]
+  \begin{rules}
+    \item Credit risk is ability times willingness. Steps 4 to 9 measure ability. This step measures willingness.
+    \item Each event $j$ has a probability $p_j$ and a leverage change $\Delta L_j$. The expected drift is $\E[\Delta L] = \sum_j p_j\,\Delta L_j$. The base case of step 8 includes this drift.
+    \item The sponsor record feeds $\pi_{LME}$ of M~6.3.
+    \item For a BB name the event risk is the first risk and default is the second. The report states which one drives the call.
+  \end{rules}
+  \item[Checks] The probabilities of exclusive events sum to 1 or less. Each probability cites its evidence.
+\end{speclist}
+
+% ---- 4
+\subsection{Read the documents}
+\stepmeta{\TNEW}{C3}{M~3.3, 3.4, 6.3}
+\begin{speclist}
+  \item[Reads] Indentures, credit agreements, the intercreditor agreement, the organisation chart.
+  \item[Emits] The entity map (issuer, guarantors, restricted and unrestricted subsidiaries, the non-guarantor share of EBITDA and assets). The priority map. The baskets in dollars (debt, liens, restricted payments, investments). \code{required\_lenders} and the sacred rights. Covenant definitions and levels. The springing covenant of the revolver. The call schedule, the change-of-control put, portability.
+  \item[Rules]
+  \begin{rules}
+    \item Room for prior-rank debt: $C_{\mathrm{prime}} = $ lien basket $+$ ratio capacity for secured debt $+$ capacity to move assets to unrestricted subsidiaries. Report $C_{\mathrm{prime}}$ over $V_{\mathrm{mid}}$ and over the face of the tranche.
+    \item Covenant room: $h = 1 - L_{\mathrm{cov}} / L_{\max}$, with $L_{\mathrm{cov}}$ on covenant EBITDA.
+    \item The spread measure follows the call schedule. Use the spread to worst. If the price is above the next call price, the upside of the bond is capped.
+    \item The entity map sets structural rank. A claim at a non-guarantor subsidiary ranks ahead of the bonds for the value of that subsidiary.
+  \end{rules}
+  \item[Checks] Each field cites the section of its document. A field with no citation is an open question, not a number.
+\end{speclist}
+
+% ---- 5
+\subsection{Normalise earnings}
+\stepmeta{\TCHG}{C15}{F3, F8}
+\begin{speclist}
+  \item[Reads] The statements, the archetype, the covenant definition of step 4.
+  \item[Emits] Three EBITDA numbers: $E_a$ (analyst), $E_c$ (company), $E_{\mathrm{cov}}$ (covenant). The add-back table by class C1 to C10. The earnings quality flags. Free cash flow and the conversion ratio.
+  \item[Rules]
+  \begin{rules}
+    \item Keep the three numbers apart (F3). Leverage and the cases use $E_a$. Covenant tests and basket capacity use $E_{\mathrm{cov}}$.
+    \item Emit cash, not only earnings:
+          $\mathrm{FCF} = E_a - \text{cash interest} - \text{cash taxes} - \text{capex} - \Delta\mathrm{NWC} - \text{cash restructuring} - \text{other cash items below EBITDA}$.
+    \item The gap $(E_c - E_a)/E_a$ is a metric in its own right (F8).
+  \end{rules}
+  \item[Checks] The bridge from operating income to each EBITDA reconciles. LTM $=$ FY $+$ YTD $-$ prior YTD.
+\end{speclist}
+
+% ---- 6
+\subsection{Size the claims}
+\stepmeta{\TCHG}{C4}{F5}
+\begin{speclist}
+  \item[Reads] The balance sheet, the notes, the entity map, the archetype.
+  \item[Emits] The claims table as of the report date, by entity and class: book liability, allowed claim, rank. The going-concern ratios and the claims view.
+  \item[Rules]
+  \begin{rules}
+    \item Two views (F5): the going-concern view for leverage, the claims view for recovery.
+    \item Size each class at the allowed claim, not at the book liability. The cap of 11~U.S.C.\ \S502(b)(6) applies to a rejected lease.
+    \item This step sizes the claims of today. Step 9 rebuilds them at the default date.
+    \item Liquidity leaves this step and becomes step 7.
+  \end{rules}
+  \item[Checks] The sum of tranche face equals reported debt within 1\%. Each off-balance item is in the table, or the report lists it as excluded with a reason.
+\end{speclist}
+
+% ---- 7
+\subsection{Liquidity and the wall}
+\stepmeta{\TSPL}{C4}{F4}
+\begin{speclist}
+  \item[Reads] Cash, the revolver terms, the borrowing base, the covenants, the maturities.
+  \item[Emits] $L_{\mathrm{eff}}$ today. The maturity schedule. The static wall cover. The levers: asset sales, capex cuts, equity support.
+  \item[Rules]
+  \begin{rules}
+    \item $L_{\mathrm{eff}} = \text{cash} - \text{trapped cash} - \text{minimum cash for operations} + \text{revolver availability}$,
+          with availability $= \min(\text{commitment}, \text{borrowing base}, \text{covenant limit}) - \text{drawn} - \text{letters of credit}$.
+    \item This is the static view. The path of liquidity belongs to step 8, because revolver access depends on the EBITDA of each case through the springing covenant.
+  \end{rules}
+  \item[Checks] Sources minus uses equals the change in $L_{\mathrm{eff}}$.
+\end{speclist}
+
+% ---- 8
+\subsection{Build the cases}
+\stepmeta{\TCHG}{C4, C8, C9}{F6, M~5, M~7.1}
+\begin{speclist}
+  \item[Reads] Steps 2 to 7. The macro paths with their probabilities. The forecast-error record.
+  \item[Emits] For each case $c$: the probability $p_c$; quarterly paths of revenue, $E_a$, free cash flow, liquidity $L_c(t)$, and the covenant test; the default time $\tau_c$. Then $\PD_T$.
+  \item[Rules]
+  \begin{rules}
+    \item Each case sits on one macro path (rates, growth, spreads, sector drivers). $\sum_c p_c = 1$.
+    \item Each case carries its own liquidity path and its own covenant test on $E_{\mathrm{cov}}$.
+    \item Refinance rule. A maturity rolls only if the leverage of the case at that date clears the market. The coupon is the forward Treasury yield plus the spread of the case. A maturity that does not roll is a use of cash in $L_c(t)$.
+    \item Default time: $\tau_c$ is the first quarter with $L_c(t) < 0$, or a covenant breach with no waiver, or a maturity that does not roll.
+    \item Three cases give a coarse PD. Smooth it with the forecast error of the analyst. Let $\sigma_M(t)$ be the standard deviation of the cumulative cash-flow forecast error to quarter $t$, from step 16. Then
+          \[ \PD_T = \sum_c p_c \,\max_{t \le T}\, \Phi\!\Bigl(-\frac{L_c(t)}{\sigma_M(t)}\Bigr) . \]
+          This is a lower bound on the first-passage probability inside each case. It is adequate for a rank. Record the statistical PD of M~7.1 beside it.
+    \item Shift the base case by the mean forecast error of the record.
+  \end{rules}
+  \item[Checks] $\sum_c p_c = 1$. $\PD_T$ does not fall as $T$ rises. The base case is inside the range of peer outcomes, or the report states why not.
+\end{speclist}
+
+% ---- 9
+\subsection{Value the company}
+\stepmeta{\TCHG}{C5}{F7, M~6}
+\begin{speclist}
+  \item[Reads] The cases, the documents, the claims table, the archetype.
+  \item[Emits] The TEV range. $V_{\mathrm{def}}$ for each case that defaults. The claims at default $A^{\mathrm{def}}_k$. Recovery $R_k$, $R^{\mathrm{adj}}_k$, and $\LGD_k$ by tranche. LTV by tranche.
+  \item[Rules]
+  \begin{rules}
+    \item Value the going concern for LTV. Value the distressed entity for recovery. The archetype sets the method and the multiple.
+    \item Rebuild the claims at the default date $\tau$. The revolver is drawn to its limit. Prior-rank debt arrives up to $C_{\mathrm{prime}}$ with probability $\pi_{\mathrm{use}}$. Interest accrues to $\tau$. Rejection claims enter at the allowed amount. Administrative claims and the DIP facility sit at the top.
+    \item Waterfall by entity, with $j \prec k$ for the classes that rank ahead of $k$:
+          \[ R_k = \min\Bigl\{1,\; \frac{\max\bigl(0,\; V_{\mathrm{def}} - \sum_{j \prec k} A^{\mathrm{def}}_j\bigr)}{A^{\mathrm{def}}_k}\Bigr\} . \]
+    \item Liability-management adjustment (M~6.3): $R^{\mathrm{adj}}_k = (1-\pi_{LME})\,R_k + \pi_{LME}\,R^{LME}_k$, and $\LGD_k = 1 - R^{\mathrm{adj}}_k$.
+  \end{rules}
+  \item[Checks] The waterfall conserves value: $\sum_k R_k A^{\mathrm{def}}_k = \min(V_{\mathrm{def}}, \sum_k A^{\mathrm{def}}_k)$. Recovery does not rise down the rank inside one entity.
+\end{speclist}
+\emph{Intuition.} The capital structure at default is not the capital structure of today. Cash leaves and prior-rank debt arrives before the unsecured bond takes its loss. The claims of today overstate unsecured recovery.
+
+% ---- 10
+\subsection{Second blind view}
+\stepmeta{\TMOV}{C7}{F13}
+\begin{speclist}
+  \item[Reads] The same fact pack as steps 2 to 9. No output of steps 2 to 9.
+  \item[Emits] Its own $E_a$, $L_{\mathrm{eff}}$, $\PD_T$, $\LGD_k$, and $s^{\mathrm{fair}}_k$ for each of $K$ runs. Then $\sigma_{\mathrm{view}}$.
+  \item[Rules]
+  \begin{rules}
+    \item Use a different model family where possible. A second agent of the same family shares the blind spots of the first (F13).
+    \item The estimate of $\sigma_{\mathrm{view}}$ follows Section~\ref{sec:noise}.
+    \item The agent computes its key numbers from the filings, not from the tables of the first agent.
+    \item No contact with the main chain before step 11.
+  \end{rules}
+  \item[Checks] The run log shows no read of a main-chain output.
+\end{speclist}
+
+% ---- 11
+\subsection{Price the view}
+\stepmeta{\TCHG}{C6, C9}{F9, M~7.4}
+The price firewall sits above this step. This step reads the prices, the spreads, and the ratings for the first time.
+\begin{speclist}
+  \item[Reads] Steps 2 to 10. The prices, spreads, and ratings of the issuer. Index and peer spreads.
+  \item[Emits] The fair spread by tranche. The implied-versus-own table. The regime. The result of gates G1 to G9. The call type.
+  \item[Rules]
+  \begin{rules}
+    \item Hazard from PD: $\lambda = -\ln(1-\PD_T)/T$. Fair spread: $s^{\mathrm{fair}}_k = \kappa\,\lambda\,\LGD_k$, with $\kappa$ the ratio of spread to expected loss for the rating bucket and the cycle phase.
+    \item Implied numbers (F9): the implied hazard $\lambda^{\mathrm{imp}} = s / (\kappa\,\LGD)$, the implied recovery, the EBITDA at which the bond is fair, the implied rating, the creation multiple.
+    \item G1 uses the noise of Section~\ref{sec:noise}.
+    \item Reconcile. The report names what the price is wrong about in one sentence, with the row of the table that shows it. If it cannot, the result is a credit opinion and no trade (G2).
+    \item The comparison with the rating bucket and the peers stays as rows of the table (M~7.4). It is evidence. It is not the decision.
+    \item G5: below a price of 80 or above 1{,}000~bp, write the call in price and recovery.
+  \end{rules}
+  \item[Checks] G6: the gaps agree in sign across the rows. The fair spread reproduces from the stored PD and LGD.
+\end{speclist}
+
+% ---- 12
+\subsection{Pick the bond}
+\stepmeta{\TNEW}{C10}{F9, F10 (S4, S5), F11}
+\begin{speclist}
+  \item[Reads] The tranche table: price $P_k$, spread to worst $s_k$, spread duration $D_k$, size, bid-ask. $R_k$ of step 9. The event calendar.
+  \item[Emits] The bond, the direction, the size, the hedge, the catalyst with its date, the horizon, the invalidation, \code{replaces\_position}.
+  \item[Rules]
+  \begin{rules}
+    \item Expected excess return of a long position in tranche $k$ over a horizon $h$, with round-trip cost $c_k$:
+          \[ \E[r_k] = s_k\,h + D_k\,\varphi_h\,\bigl(s_k - s^{\mathrm{fair}}_k\bigr) - \lambda\,h\,\Bigl(1 - \frac{100\,R_k}{P_k}\Bigr) - c_k . \]
+          The terms are carry, convergence, expected default loss, and cost.
+    \item Rank the tranches by $\E[r_k]$ over the jump-to-default loss $(P_k - 100\,R_k)/P_k$.
+    \item Inside one issuer the PD cancels. Use the pair signal S4:
+          \[ \frac{(s_k - s_j) - \kappa\,\lambda\,(\LGD_k - \LGD_j)}{\sigma_{\mathrm{pair}}} . \]
+    \item A bond above its next call price has capped upside. Use it as a short candidate or skip it.
+    \item At default, bonds of equal rank converge to one recovery price. For a long position, prefer the lower dollar price.
+    \item G2, G8, G9: each call has a catalyst with a date, one observable that flips the sign with its threshold, and a size in proportion to the gap over its noise. Liquidity and the jump-to-default limit cap the size.
+  \end{rules}
+  \item[Checks] Every dated event of the next 90 days appears with its playbook row (F11.1).
+\end{speclist}
+
+% ---- 13
+\subsection{Read the street}
+\stepmeta{\TCHG}{C11}{F10 (S3)}
+The street firewall sits above this step. It has no change.
+\begin{speclist}
+  \item[Reads] Bank research on the issuer and the sector. The last report in full. The record of each house.
+  \item[Emits] A typed list of items. The consensus record. A draft with street notes.
+  \item[Rules]
+  \begin{rules}
+    \item Type each item. A \emph{fact} is a statement that a primary source can confirm. A \emph{number} is a figure that differs from ours. A \emph{view} is a forecast, a rating, a recommendation, or a target.
+    \item A fact changes the report only after a primary source confirms it. An unconfirmed fact enters as ``street only'' and cuts the size.
+    \item A number that differs from the filing starts a check, and the filing decides. A forecast number is weighted against ours (framework F14.12). Remove the bias of each house, count the herd once, and allow for the overlap $\rho_{os}$ with our own errors:
+          \[ \sigma_s^2 = \sigma_h^2\,\frac{1+(N-1)\rho_{hh}}{N}, \qquad w_o = \frac{\sigma_s^2 - \rho_{os}\sigma_o\sigma_s}{\sigma_o^2 + \sigma_s^2 - 2\rho_{os}\sigma_o\sigma_s}, \qquad q = w_o\,q_o + (1-w_o)\,q_s . \]
+          Street numbers count for revenue, EBITDA, and capex up to 8 quarters. For liquidity, documents, claims at default, recovery, and PD the street weight is zero. Before 8 scored forecasts per house, cap the street weight at 0.5. A house that arranged the issuer's debt gets twice its variance.
+    \item An opinion (a recommendation, a target, a rating view) never changes the report. It already contains the price. It enters the consensus record $c = \sum_h w_h\,v_h$ and the market-belief row of the reconcile step.
+    \item House weights use shrinkage. House $h$ has hit rate $a_h$ on $n_h$ scored calls; $\bar a$ is the mean across houses and $m$ is the prior strength:
+          \[ \hat a_h = \frac{n_h\,a_h + m\,\bar a}{n_h + m}, \qquad w_h \propto \max(\hat a_h - a_0,\, 0), \]
+          with $a_0$ the hit rate of a naive rule.
+    \item Report the consensus gap $g = v_0 - c$ (S3). A gap of zero means no variant view.
+  \end{rules}
+  \item[Checks] Each item has a house, a date, a type, and a page reference.
+\end{speclist}
+
+% ---- 14
+\subsection{Counterparty critique}
+\stepmeta{\TCHG}{C7}{F13}
+\begin{speclist}
+  \item[Reads] The draft. Its own blind view of step 10.
+  \item[Emits] A list of critique items, each with a type.
+  \item[Rules]
+  \begin{rules}
+    \item The agent takes the other side of the call.
+    \item It first lists the differences between its blind numbers and the draft, largest first, each with its source.
+    \item Each item has one type: missed fact, wrong number, rule applied wrong, or judgement.
+    \item A judgement item cannot change the view. If the first agent gives no answer to it, the size falls.
+  \end{rules}
+  \item[Checks] Every difference above tolerance between the two views has an item.
+\end{speclist}
+
+% ---- 15
+\subsection{Report synthesis}
+\stepmeta{\TCHG}{C12}{F12}
+\begin{speclist}
+  \item[Reads] Steps 11 to 14.
+  \item[Emits] The final report in the F12 template. Three vintages of the view: \code{v\_blind} (after step 9), \code{v\_pre} (after step 12), \code{v\_final}. The change log.
+  \item[Rules]
+  \begin{rules}
+    \item The view changes only for one of five reasons: a missed fact, a wrong number, a rule applied wrong, an internal contradiction, or a weighted street number of step 13.
+    \item Each change has one log line: type, source, old value, new value, effect on $s^{\mathrm{fair}}$.
+    \item Each rejected critique item has one log line with the reason.
+    \item The report shows the three vintages side by side.
+  \end{rules}
+  \item[Checks] After a change, every tie-out check and the gate run again on the new numbers.
+\end{speclist}
+
+% ---- 16
+\subsection{Postmortem}
+\stepmeta{\TNEW}{C14}{F13, F11.4}
+\begin{speclist}
+  \item[Reads] Realised fundamentals, spreads, returns, and events. All stored vintages.
+  \item[Emits] The scores. The forecast-error record for the next work order. The record of each house. Proposals for new rules.
+  \item[Rules]
+  \begin{rules}
+    \item Case calibration. With $o_{i,c} = 1$ for the case nearest to the outcome of report $i$, the Brier score is
+          \[ \mathrm{BS} = \frac{1}{N}\sum_i \sum_c (p_{i,c} - o_{i,c})^2 . \]
+    \item Forecast error: $e = (\text{actual} - \text{base})/\text{base}$ per line and horizon. The mean is the bias correction of step 8. The standard deviation gives $\sigma_M(t)$.
+    \item Calls: excess return against the rating-matched index, by call type (G7).
+    \item The vintage tests of Section~\ref{sec:tests}.
+    \item Look-ahead. The model knows the outcomes before its knowledge cutoff. Score only reports with a date after the cutoff. A historic run tests the arithmetic, not the judgement.
+    \item A missed event is a defect (F11.4). Record the source that would have caught it.
+  \end{rules}
+  \item[Checks] Each exit has the postmortem fields of F12 filled.
+\end{speclist}
+
+% =================================================================
+\section{What each step can read}
+
+Table~\ref{tab:vis} is the visibility matrix of the work order. The rule covers data fields. A filing that states a rating or a price in its own text still passes.
+
+\begin{table}[H]
+\small
+\begin{tabularx}{\textwidth}{@{}X c c c c@{}}
+\toprule
+\textbf{Data} & \textbf{Steps 2--10} & \textbf{Steps 11--12} & \textbf{Steps 13--15} & \textbf{Step 16} \\
+\midrule
+Filings, transcripts, documents                        & yes & yes & yes & yes \\
+Macro paths, sector data                               & yes & yes & yes & yes \\
+Peer fundamentals, peer equity multiples               & yes & yes & yes & yes \\
+Forecast-error record of the last report (numbers)     & yes & yes & yes & yes \\
+\midrule
+Issuer bond, loan, CDS prices and spreads              & --  & yes & yes & yes \\
+Agency ratings and outlooks                            & --  & yes & yes & yes \\
+Index and peer spreads                                 & --  & yes & yes & yes \\
+Issuer equity price and market value                   & --  & yes & yes & yes \\
+\midrule
+Last report: view and recommendation                   & --  & --  & yes & yes \\
+Bank research                                          & --  & --  & yes & yes \\
+\midrule
+Outcomes after the report date                         & --  & --  & --  & yes \\
+\bottomrule
+\end{tabularx}
+\caption{Visibility by stage. The first rule is the price firewall (new). The second rule is the street firewall (kept).}
+\label{tab:vis}
+\end{table}
+
+\emph{One open choice.} The equity price of the issuer is a market view of the same enterprise value. The default hides it above the price line.
+A valuation by peer multiples does not need it. If you allow it, record that choice: the own TEV is then not independent of the market.
+
+% =================================================================
+\section{Tie-out checks}
+
+Code runs these checks, not the agent. A failed check stops the run at that step. The agent does not repair a number by judgement.
+
+\begin{table}[H]
+\small
+\begin{tabularx}{\textwidth}{@{}l l X l@{}}
+\toprule
+\textbf{ID} & \textbf{Step} & \textbf{Invariant} & \textbf{Tolerance} \\
+\midrule
+T1  & 6     & Sum of tranche face $=$ reported debt & 1\% \\
+T2  & 5     & Operating income $+$ D\&A $+$ add-backs by class $= E_c$; $E_a = E_c$ minus rejected add-backs & exact \\
+T3  & 5     & LTM $=$ FY $+$ YTD $-$ prior YTD & exact \\
+T4  & 5     & Change in cash $=$ CFO $+$ CFI $+$ CFF & 0.5\% \\
+T5  & 7, 8  & $L_c(t) = L_c(t-1)$ plus sources minus uses, for each case and quarter & exact \\
+T6  & 8     & $\sum_c p_c = 1$; $\PD_T$ does not fall as $T$ rises & exact \\
+T7  & 9     & $\sum_k R_k A^{\mathrm{def}}_k = \min(V_{\mathrm{def}}, \sum_k A^{\mathrm{def}}_k)$ for each entity & exact \\
+T8  & 9     & $0 \le R_k \le 1$; recovery does not rise down the rank inside one entity & exact \\
+T9  & 11    & $s^{\mathrm{fair}}_k = \kappa\,\lambda\,\LGD_k$ reproduces from the stored PD and LGD & exact \\
+T10 & all   & \code{available\_at} $\le$ decision time for every field read & exact \\
+T11 & 15    & Every number in the report links to a source cell or to a computation & all \\
+T12 & 13    & Street weights lie in $[0,1]$; zero for liquidity, documents, recovery, PD; the cold-start cap holds & exact \\
+I1  & 8     & Cases keep their order on the breaker drivers: severe $\le$ moderate $\le$ base & exact \\
+I2  & 8, 12 & A worse macro path never raises the hedged return of a long position & exact \\
+I3  & 7, 8  & One spending basis: the first shortfall quarter agrees across steps & exact \\
+I4  & 8     & A runway that ends inside the horizon raises PD to at least the shortfall rule & exact \\
+I7  & 12    & An expected return above carry plus one point per unit of spread duration is flagged & flag \\
+\bottomrule
+\end{tabularx}
+\caption{Tie-out checks.}
+\label{tab:tie}
+\end{table}
+
+\emph{Intuition.} Two agents that share a wrong number cannot catch it. The critique reads the same tables. Arithmetic needs a check that does not read prose.
+The tie-outs T1 to T11 test the arithmetic. They pass a memo in which a recession pays more than a soft landing. The economic checks I1 to I7 (framework F15) catch that case.
+
+% =================================================================
+\section{Tests that the design permits}
+\label{sec:tests}
+
+The firewalls create natural experiments. Each test uses reports with a date after the model cutoff.
+
+\begin{description}[style=nextline,leftmargin=1.2em,itemsep=3pt,topsep=2pt]
+  \item[E1. Price firewall.] Run two arms on the same names and dates: blind and price-aware. Regress $z_{\mathrm{aware}}$ on $z_{\mathrm{blind}}$. The slope estimates $1-w$.
+        Fit the slope again for $|z_{\mathrm{blind}}|$ above and below its median. A lower slope in the tail confirms effect 2 of Section~\ref{sec:why}. Compare the IC of both arms against the excess return at the horizon.
+  \item[E2. Street.] $\Delta\mathrm{IC} = \mathrm{IC}(\code{v\_final}) - \mathrm{IC}(\code{v\_pre})$, with a paired bootstrap over names and dates.
+        If $\Delta\mathrm{IC} \le 0$, the street adds cost only. Keep it as a check for missed facts and remove its other effects.
+  \item[E3. Noise.] For lines with a ground truth (EBITDA, free cash flow, liquidity at four quarters), compute $u = (\text{actual} - \text{mean of runs})/\sigma_{\mathrm{view}}$.
+        The noise is calibrated if $\Var(u) \approx 1$. If $\Var(u) > 1$, the bias term is too low.
+  \item[E4. Claims at default.] On resolved defaults, predict recovery twice: with the claims of today and with the claims at default. Compare the mean absolute error against the realised recovery.
+        Expect the first version to overstate unsecured recovery. Defaults before the cutoff test the arithmetic only.
+  \item[E5. Rulebook.] The ablation of F13: the same filings with and without the framework, under a blind rubric.
+\end{description}
+
+% =================================================================
+\section{Build order}
+\label{sec:order}
+
+\begin{table}[H]
+\small
+\begin{tabularx}{\textwidth}{@{}c l X@{}}
+\toprule
+\textbf{Order} & \textbf{Changes} & \textbf{Reason} \\
+\midrule
+0 & D1 to D4              & Fix the engine first: path scaling of the gap, one spending basis, PD from fundamentals, the fair line. Each fix starts with a failing test. \\
+1 & C1, C12, C13          & Low cost. C12 starts the record of vintages that every later test needs. \\
+2 & C6, C5, C3            & The largest effect on the view and on recovery. \\
+3 & C9, C10, C7           & Turns the view into a trade with a noise estimate. \\
+4 & C2, C4, C15, C8, C11, C16 & Completes the inputs and the types. \\
+5 & C14                   & Needs outcomes. The stored vintages make it possible. \\
+\bottomrule
+\end{tabularx}
+\caption{Build order.}
+\end{table}
+
+If you build only three changes, build C6, C5, and C3.
+
+\end{document}
