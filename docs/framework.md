@@ -1,6 +1,6 @@
 # High Yield Analyst Framework
 
-As of 2026-10-21. Extended 2026-12-02: R11 to R14, F6.11 to F6.14, G10 to G13, F13.9 to F13.12, F14 and F15 (plan `docs/plans/2026-12-02-pipeline-improvement.md`). Source document: https://claude.ai/artifact/NVC3B4V5qaxxAHPMR1LeCz
+As of 2026-10-21. Extended 2026-12-02: R11 to R14, F6.11 to F6.14, G10 to G13, F13.9 to F13.12, F14 (flow, firewalls, street weighting) and F15 (checks). Plan: `docs/plans/2026-12-02-pipeline-improvement.md`. Flow: `docs/writeup/hy_analyst_flow.tex`. Source document: https://claude.ai/artifact/NVC3B4V5qaxxAHPMR1LeCz
 
 This framework is the rulebook that the analyst applies to every filing. It expands the *High Yield Bond Mispricing Methodology* with explicit rules, a metrics catalogue, and a signals catalogue. It holds rules only. No issuer figures, names, or answers appear in it.
 
@@ -22,7 +22,7 @@ The framework runs unmodified on any filing. The analyst, human or model, applie
 | R10 No figures | No issuer figures, names, or answers appear in this file. Book page references are sources for rules, not for numbers. |
 | R11 Consistency | Every memo passes the invariants of F15 before the gate of F9 runs. A memo that fails one invariant is blocked. It is not softened. |
 | R12 Read, then compute | The judgement fields are written from the documents that the analyst read: the frame (F2), competition, the claims (F5), the catalyst (G2) and the invalidation (G8). A field filled by pattern match or copied text counts as empty. |
-| R13 Independence | The analyst records the own view, its probabilities and its invalidation before reading bank research or prior memos (F14 stage 9). The stored view is not edited later. |
+| R13 Independence | The analyst records the own view, its probabilities and its invalidation before reading bank research or prior memos (F14 step 13). The stored view is not edited later. |
 | R14 Evidence, not votes | A method output is evidence for a row of the thesis-versus-implied table of F9. A weighted average of method outputs is never the call. |
 
 The framework uses the methodology's section numbers when it points to a computation. Section numbers below refer to the *High Yield Bond Mispricing Methodology* unless marked F.
@@ -686,49 +686,122 @@ The headline analyst metric is two numbers: the paired win rate on the rubric, a
 - F13.8 Review the defaults of F8 each quarter against the calibration tables. A default that has never bound in a year is removed.
 - F13.9 Call record. Store every call with its date, its probabilities (PD, loss, catalyst), its invalidation and its horizon before the outcome is known. Score the probabilities with the Brier score each quarter.
 - F13.10 Golden set. Keep a fixed set of resolved credits with frozen `available_at`. Every change to the engine or to this file reruns the set. A change that lowers the rubric or the outcome score is reverted.
-- F13.11 Different judge. The counterparty reviewer of F14 stage 10 comes from a different model family from the writer, or works from a different information set. A same-family judge counts only as a check of numbers.
+- F13.11 Different judge. The second agent of F14 steps 10 and 14 comes from a different model family from the writer, or works from a different information set. A same-family judge counts only as a check of numbers.
 - F13.12 Pre-mortem. Before the call is stored, the analyst writes the most likely reason the call fails in 12 months and the signal that would show it first. That signal joins the monitoring triggers of F11.
 
-## F14. Pipeline stages and review
+## F14. Pipeline stages, firewalls and review
 
-The memo runs through fifteen stages in this order. Each stage writes one record that the next stage reads. Code computes every number. The language model reads documents, fills the judgement fields of R12, and cites the computed numbers. It never does the arithmetic (Program of Thoughts, arXiv 2211.12588; FinanceMath, arXiv 2311.09797). The order follows the books: what the decision is, what breaks it, can it pay, what do the documents allow, what is it worth, which bond, then the call (Kricheff pp. 28, 138–142; Gatto pp. 59, 285, 369; Whitman pp. 71–72, 161, 179).
+The memo runs through sixteen steps in this order. The order and the firewalls follow the design note `docs/writeup/hy_analyst_flow.tex` (2 December 2026). Each step writes one record that the next steps read. Code computes every number. The language model reads documents, fills the judgement fields of R12, and cites the computed numbers. It never does the arithmetic (Program of Thoughts, arXiv 2211.12588; FinanceMath, arXiv 2311.09797). The order follows the books: what breaks it, what the documents allow, can it pay, what is it worth, what does the price assume, which bond (Kricheff pp. 28, 138–142; Gatto pp. 59, 285, 369; Whitman pp. 71–72, 161, 179).
 
-| Stage | Name | Output | Rules |
+| Step | Name | Output | Rules |
 | --- | --- | --- | --- |
-| 0 | Universe screen | Spread bucket by sector grid; sector sensitivity to the macro drivers; the peer set by bucket | F6.9; European single-name spec 2012 |
-| 1 | Work order | The facts as known at the date, with `available_at` | R5 |
-| 2 | Frame the business | The five lines in the analyst's own words, the archetype, the named breaker, the peer set, the owner and its record | F2, R12 |
-| 3 | Normalise earnings | Add-back table, three EBITDA numbers, earnings quality flags | F3 |
-| 4 | Can it pay | Liquidity, runway on both spending bases, the wall, refinance access, break-point EBITDA (the fall in EBITDA at which free cash flow turns negative) | F4, F6.13 |
-| 5 | Read the documents and the owner | Covenants and headroom, baskets, unrestricted subsidiaries, LME blockers and sacred rights, guarantor coverage, the LME score | F5, F7 LME score |
-| 6 | Size the claims | Going-concern ratios and the claims table by class | F5, R3, R6 |
-| 7 | Build the cases | Base, management, consensus figures as data, the breaker downsides, an LME case that excludes the tranche, upside; path statistics | F6, F6.11 to F6.14 |
-| 8 | Value the company | Three methods, the range, the distressed value, recovery by tranche | F7 |
-| 9 | Consistency check | Pass or block, with the failed invariant named | F15, R11 |
-| 10 | Own view, frozen | Analyst PD from the base rate of the rating and sector, then adjusted with stated reasons; recovery; the thesis; the pre-mortem; three dated kill criteria | G10, F13.9, F13.12, R13 |
-| 11 | Pick the bond | The tranche, against the issuer's other tranches: rank, call and put terms, liquidity, supply, holders | F12 section 9 |
-| 12 | Gate and decide | The thesis-versus-implied table, the variant view, the catalyst, the call or "credit opinion, no call" | F9, G1 to G13, R14 |
-| 13 | Read the street | Consensus estimates and bank views beside the frozen view; the differences named; each house scored by its record once the record exists | R13 |
-| 14 | Counterparty review | A blind view from the raw documents, then a critique of the draft with a recompute tool and a checklist | F13.11 |
-| 15 | Synthesis and record | The final memo; the call record; the monitoring triggers | F12, F13.9 |
+| 0 | Universe screen | Spread bucket by sector grid; sector sensitivity to the macro drivers | F6.9; European single-name spec 2012 |
+| 1 | Work order | One fact pack per stage under the visibility matrix; the forecast-error record of the last report, as numbers only | R5, F14.5 |
+| 2 | Frame the business | The five lines in the analyst's own words, the archetype, the modifiers, the peer set, the breakpoints with thresholds | F2, R12 |
+| 3 | Owner and policy | Owner type, target leverage, sponsor record, an event table with probabilities and leverage changes | F7 LME score, F11 |
+| 4 | Read the documents | Entity map, priority map, baskets in dollars, required lenders and sacred rights, covenant definitions, calls and puts, room for prior-rank debt | F5, F7 |
+| 5 | Normalise earnings | Three EBITDA numbers (analyst, company, covenant), the add-back table, the quality flags, free cash flow | F3 |
+| 6 | Size the claims | The claims table of today by entity and class; the going-concern ratios | F5, R3, R6 |
+| 7 | Liquidity and the wall | Effective liquidity today on both spending bases, the maturity schedule, the levers, the break-point EBITDA | F4, F6.13 |
+| 8 | Build the cases | Per case: probability, quarterly paths, its own liquidity path and covenant test, default time; then the PD over the horizon | F6, F6.11 to F6.14, G10 |
+| 9 | Value the company | The value range, the claims at the default date, recovery and LGD by tranche | F7, F14.13 |
+| 10 | Second blind view | A second agent from another model family builds its own key numbers from the same fact pack; K runs give the noise of the view | F13.11, F14.7 |
+| — | Price firewall | No price, spread, agency rating or issuer equity price is read above this line | F14.5 |
+| 11 | Price the view | Own against implied; the reconcile sentence; gates G1 to G13; the call type | F9, R14 |
+| 12 | Pick the bond | The tranche, direction, size, hedge, dated catalyst, horizon, invalidation, `replaces_position` | F9, F10, F11 |
+| — | Street firewall | No bank research, prior memo or price target is read above this line | F14.5 |
+| 13 | Read the street | Items typed as fact, number or opinion; the weighted street numbers; the consensus record | F14.12 |
+| 14 | Counterparty critique | Differences between the blind view and the draft, largest first, each typed | F14.7, F14.8 |
+| 15 | Report synthesis | The F12 memo, three vintages of the view, the change log | F14.8, F14.9 |
+| 16 | Postmortem | Scores of cases, calls, the second agent and each house by quantity; the forecast-error record for the next run | F13.9, F13.10 |
 
-### Stage rules
+The consistency checks of F15 run after steps 5, 7, 8, 9 and 15. A failed check stops the run at that step. The agent does not repair a number by judgement.
 
-- F14.1 Liquidity first. If the shortest runway of stage 4 ends inside the horizon, the claims view becomes the primary view, stage 5 runs in full, and the call is written in price and recovery (G5; Gatto p. 424; Whitman p. 72).
-- F14.2 Documents early. Stage 5 runs in full before the cases when the issuer has a sponsor owner, a runway under 8 quarters, or a bond price below 80. Otherwise stage 5 may run a short form: the LME score and the blocker list. Gatto places the documents late for performing new issues (p. 59). Whitman places them first in distress (p. 179). The trigger list picks between the two.
-- F14.3 LME case. When the LME score of F7 is 3 or more, one downside case runs the largest drop-down or uptier that the documents permit, with the tranche excluded.
+### Visibility matrix
+
+| Data | Steps 1–10 | Steps 11–12 | Steps 13–15 | Step 16 |
+| --- | --- | --- | --- | --- |
+| Filings, transcripts, documents | yes | yes | yes | yes |
+| Macro paths, sector data, peer fundamentals | yes | yes | yes | yes |
+| Forecast-error record of the last report (numbers) | yes | yes | yes | yes |
+| Consensus estimates as numbers, for the consensus case of F6 | stored, not shown | stored, not shown | yes | yes |
+| Issuer bond, loan and CDS prices, spreads, issuer equity price | no | yes | yes | yes |
+| Agency ratings and outlooks; index and peer spreads | no | yes | yes | yes |
+| Last report: view and recommendation; bank research | no | no | yes | yes |
+| Outcomes after the report date | no | no | no | yes |
+
+A filing that states a rating or a price in its own text still passes. The open choice of the design note stays closed: the issuer equity price is hidden above the price firewall, so the own value range does not depend on the market.
+
+### Step rules
+
+- F14.1 Liquidity first. If the shortest runway of steps 7 and 8 ends inside the horizon, the claims view becomes the primary view, and the call is written in price and recovery (G5; Gatto p. 424; Whitman p. 72).
+- F14.2 Documents early. Step 4 runs before the earnings, because the documents define covenant EBITDA and the room for prior-rank debt. When a document cannot be read, the field is an open question with its reason, never a number.
+- F14.3 LME case. When the LME score of F7 is 3 or more, one case of step 8 runs the largest drop-down or uptier that the documents permit, with the tranche excluded.
 - F14.4 Macro sets weight, not direction. The macro phase sets the case weights and the severity (F6). It never sets the sign of the call on its own (Whitman p. 162; Kricheff pp. 140–141).
-- F14.5 The line. No bank opinion, prior memo or price target enters stages 1 to 12. Consensus figures may enter stage 7 as the consensus case, because the case table needs them (Gatto p. 285). Seeing the views of others reduces the diversity of forecasts and raises confidence without reducing error (Lorenz et al., PNAS 2011).
-- F14.6 Frozen view. Stage 10 writes a record with a hash and a time stamp. Later stages add records. They never edit stage 10.
-- F14.7 Reviewer design. The reviewer of stage 14 uses a different model family, or a different information set from the writer. It works from a checklist and recomputes the numbers with code. Self-critique by the same model without outside checks does not improve accuracy (Huang et al., arXiv 2310.01798; Stechly et al., arXiv 2402.08115). Judges favour their own text (Panickssery et al., arXiv 2404.13076).
-- F14.8 What changes the view. The synthesis changes the frozen view only for a missed fact, a wrong number, a broken rule of this framework, or an internal contradiction. Each change cites the fact, the number, the rule or the contradiction. A challenge with no new evidence changes nothing, because models change correct answers when they are pressed (arXiv 2310.13548).
-- F14.9 Two numbers. The memo reports the frozen own view and, separately, a blended view of the own view and the street. The Brier scores of F13.9 decide over time which one drives the call.
-- F14.10 Kill criteria. Each kill criterion names an observable, a threshold and a date. The criteria become the monitoring triggers of F11 (Kricheff p. 142: review quarterly and at once on a large equity move, a price move in the bond or a peer, or a thesis event that passes).
-- F14.11 Look-ahead. A model recalls data from before its training cutoff, and an instruction to ignore it does not work (arXiv 2504.14765). A backtest of the language-model stages uses only decision dates after the model's training cutoff. Code stages keep the `available_at` rule of R5.
+- F14.5 Two firewalls. The price firewall hides the issuer's prices, spreads, agency ratings and equity price from steps 1 to 10. The price holds information, so the design delays it and does not discard it. An analyst that sees the price first moves its inputs toward the price, and the names with the largest errors lose the most signal (design note, section 2). The street firewall hides bank opinions and prior memos from steps 1 to 12. Seeing the views of others reduces the diversity of forecasts and raises confidence without reducing error (Lorenz et al., PNAS 2011). A test scans every prompt above each firewall for an excluded field.
+- F14.6 Three vintages. Step 15 stores `v_blind` (after step 9), `v_pre` (after step 12) and `v_final`. Each vintage has a hash and a time stamp. Later steps add records. They never edit an earlier vintage.
+- F14.7 The second agent. Step 10 uses a different model family, or a different information set from the main chain, and has no contact with the main chain before step 11. It computes its key numbers from the filings. In step 14 it takes the other side of the call. Self-critique by the same model without outside checks does not improve accuracy (Huang et al., arXiv 2310.01798; Stechly et al., arXiv 2402.08115). Judges favour their own text (Panickssery et al., arXiv 2404.13076). The noise of the view, `sigma_view`, comes from K runs and the two families (design note, section 2.3). Gate G1 counts a gap only above `z sigma_view`. Defaults: K = 5, z = 2. Run K passes only for names near or outside the band.
+- F14.8 What changes the view. The synthesis changes the view for one of five reasons: a missed fact, a wrong number, a rule applied wrong, an internal contradiction, or a weighted street number under F14.12. Each change has one log line: type, source, old value, new value, effect on the fair spread. A judgement item with no new evidence changes nothing, because models change correct answers when they are pressed (arXiv 2310.13548). After a change, every check of F15 and the gate run again.
+- F14.9 Which vintage drives the call. Until the postmortem has scored 12 months of calls, `v_final` drives the call and the memo shows `v_blind` beside it. After that, test E2 of the design note decides: if the predictive power of `v_final` does not beat `v_pre`, street numbers stop moving the view and only facts pass.
+- F14.10 Kill criteria. Each call has one invalidation (G8) and up to two more kill criteria. Each names an observable, a threshold and a date. They become the monitoring triggers of F11 (Kricheff p. 142).
+- F14.11 Look-ahead. A model recalls data from before its training cutoff, and an instruction to ignore it does not work (arXiv 2504.14765). The postmortem scores only reports dated after the model's training cutoff. A historic run tests the arithmetic, not the judgement.
+- F14.13 Claims at default. Step 9 rebuilds the claims at the default date of each defaulting case: the revolver drawn to its limit, prior-rank debt up to the room of step 4 with its stated probability, interest accrued, rejection claims at the allowed amount, administrative claims and any new-money facility at the top. The claims of today overstate unsecured recovery.
+
+### F14.12 Street weighting
+
+Bank research enters as data at step 13. Each item gets one type, and each type has one rule.
+
+| Type | Example | Rule |
+| --- | --- | --- |
+| Fact | An amendment, an asset sale, a customer loss | Changes the view only after a primary source confirms it. An unconfirmed fact enters as "street only" and cuts the size. |
+| Number | An estimate of revenue, EBITDA, capex, leverage or recovery | Weighted against the own number by the formula below. A number that differs from the filing starts a check, and the filing decides. |
+| Opinion | A recommendation, a price target, a rating view, a preferred bond | Never weighted into the view. A bank opinion already contains the price, so it would pass the price firewall by a side door. It fills the market-belief row of G13 and the consensus record, and it measures crowding. |
+
+**The weight of a number.** For one quantity q, the own frozen estimate `q_o` has error variance `sigma_o^2` (from `sigma_view` and the forecast-error record). The street estimate is built in three moves.
+
+1. Remove each house's bias: `q_h' = q_h - b_h`, where `b_h` is the mean past error of house h on that line and horizon, shrunk toward the mean of all houses: `b_h_hat = (n_h b_h + m b_bar) / (n_h + m)`.
+2. Count the herd once. With N houses of error variance `sigma_h^2` and mean pairwise error correlation `rho_hh`, the consensus `q_s` (the bias-free mean) has variance `sigma_s^2 = sigma_h^2 (1 + (N - 1) rho_hh) / N`. The effective number of houses is `N / (1 + (N - 1) rho_hh)`.
+3. Combine with the own number, allowing for the overlap `rho_os` between own and street errors (both read the same filings) (Bates and Granger 1969):
+
+```latex
+w_o = \frac{\sigma_s^2 - \rho_{os}\sigma_o\sigma_s}{\sigma_o^2 + \sigma_s^2 - 2\rho_{os}\sigma_o\sigma_s}, \qquad q_{blend} = w_o\, q_o + (1 - w_o)\, q_s, \qquad 0 \le w_o \le 1
+```
+
+Intuition: the street earns weight by being right in the past, and loses it for copying itself and us.
+
+| Rule | Statement |
+| --- | --- |
+| F14.12.1 By quantity | Weights are set per quantity and horizon, never per house overall. |
+| F14.12.2 Where the street counts | Street numbers may enter for revenue, EBITDA and capex up to 8 quarters ahead. For liquidity paths, covenant room, document terms, claims at default, recovery and PD, the street weight is zero. These quantities are the own work of steps 4 to 9. |
+| F14.12.3 Cold start | Until a house has 8 scored forecasts on a line, use `b_h = 0`, the same `sigma_h` for all houses, `rho_hh = 0.5`, `rho_os = 0.3`, and cap the total street weight at 0.5. Our choice; replace with estimates from step 16. |
+| F14.12.4 Conflicts | A house that underwrote or arranged the issuer's debt in the last three years gets twice its error variance (Michaely and Womack 1999). |
+| F14.12.5 Disclosure | The memo shows `q_o`, `q_s`, `w_o` and `q_blend` for every weighted quantity, and the count of houses. A blended number that moves the call by more than one notch of the gate is named in the change log. |
+| F14.12.6 The gap | The consensus gap `g = v_blind - c` is reported from the frozen view. The weighted view never replaces it in signal S3. |
 
 ## F15. Consistency invariants
 
-The engine checks these invariants after the cases and the valuation, and before the gate of F9 (R11). Each one is a test in `tests/` and a check that runs on every memo. A failed invariant blocks the memo and names the step that broke it. The invariants hold for any issuer, so they hold on synthetic data first.
+Code runs two kinds of check, not the agent (R11). Tie-outs T1 to T12 test the arithmetic. Economic invariants I1 to I8 test the direction of the numbers. A memo can pass every tie-out and still show a recession that pays more than a soft landing, so both kinds are needed. Each check is a test in `tests/` and runs on every memo. A failed check stops the run at the step it names. The checks hold for any issuer, so they hold on synthetic data first.
+
+### Tie-outs
+
+| ID | Step | Check | Tolerance |
+| --- | --- | --- | --- |
+| T1 | 6 | Sum of tranche face equals reported debt | 1% |
+| T2 | 5 | Operating income plus D&A plus add-backs by class equals company EBITDA; analyst EBITDA equals company EBITDA less rejected add-backs | exact |
+| T3 | 5 | LTM equals FY plus YTD less prior YTD | exact |
+| T4 | 5 | Change in cash equals CFO plus CFI plus CFF | 0.5% |
+| T5 | 7, 8 | Liquidity in each case and quarter equals the prior quarter plus sources less uses | exact |
+| T6 | 8 | Case probabilities sum to 1; PD does not fall as the horizon rises | exact |
+| T7 | 9 | The waterfall conserves value in each entity | exact |
+| T8 | 9 | Recovery between 0 and 1, and it does not rise down the rank inside one entity | exact |
+| T9 | 11 | The fair spread reproduces from the stored PD and LGD | exact |
+| T10 | all | `available_at` is at or before the decision time for every field read | exact |
+| T11 | 15 | Every number in the memo links to a source cell or a computation | all |
+| T12 | 13 | Street weights per quantity lie in [0, 1]; zero for the quantities of F14.12.2; the cap of F14.12.3 holds | exact |
+
+Source: design note `docs/writeup/hy_analyst_flow.tex`, section 6, with T12 added.
+
+### Economic invariants
 
 | Invariant | Statement | Breaks when |
 | --- | --- | --- |
