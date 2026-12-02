@@ -767,16 +767,17 @@ Bank research enters as data at step 13. Each item gets one type, and each type 
 w_o = \frac{\sigma_s^2 - \rho_{os}\sigma_o\sigma_s}{\sigma_o^2 + \sigma_s^2 - 2\rho_{os}\sigma_o\sigma_s}, \qquad q_{blend} = w_o\, q_o + (1 - w_o)\, q_s, \qquad 0 \le w_o \le 1
 ```
 
-Intuition: the street earns weight by being right in the past, and loses it for copying itself and us.
+Intuition: the street earns weight by being right in the past, and loses it for copying itself and us. Source cards: `bates-granger-1969-combination-of-forecasts`, `michaely-womack-1999-underwriter-analyst-bias`. The formula matches the minimum-variance weight of Winkler and Makridakis (1983) and Elliott (2011). The card has not checked it against the 1969 text.
 
 | Rule | Statement |
 | --- | --- |
 | F14.12.1 By quantity | Weights are set per quantity and horizon, never per house overall. |
 | F14.12.2 Where the street counts | Street numbers may enter for revenue, EBITDA and capex up to 8 quarters ahead. For liquidity paths, covenant room, document terms, claims at default, recovery and PD, the street weight is zero. These quantities are the own work of steps 4 to 9. |
 | F14.12.3 Cold start | Until a house has 8 scored forecasts on a line, use `b_h = 0`, the same `sigma_h` for all houses, `rho_hh = 0.5`, `rho_os = 0.3`, and cap the total street weight at 0.5. Our choice; replace with estimates from step 16. |
-| F14.12.4 Conflicts | A house that underwrote or arranged the issuer's debt in the last three years gets twice its error variance (Michaely and Womack 1999). |
+| F14.12.4 Conflicts | A house that underwrote or arranged the issuer's debt in the last three years is biased, not only noisy (Michaely and Womack 1999, pp. 653–686: the underwriter's buy picks trail unaffiliated picks by 18.4 points over one year). Subtract an affiliation bias `b_aff`, estimated across all affiliated forecasts on the line. Until 20 affiliated forecasts are scored, double the house's error variance instead. Our choice; the card's test decides between the two. |
 | F14.12.5 Disclosure | The memo shows `q_o`, `q_s`, `w_o` and `q_blend` for every weighted quantity, and the count of houses. A blended number that moves the call by more than one notch of the gate is named in the change log. |
 | F14.12.6 The gap | The consensus gap `g = v_blind - c` is reported from the frozen view. The weighted view never replaces it in signal S3. |
+| F14.12.7 Fixed correlations | Keep `rho_hh` and `rho_os` at their cold-start values after the cold start. Weights built from estimated correlations forecast worse than weights that ignore them (Winkler and Makridakis 1983), and the simple average is hard to beat (Clemen 1989). Change them only with a decision page whose test beats the fixed values out of sample. Report the simple average of own and street beside `q_blend` as the baseline. |
 
 ## F15. Consistency invariants
 
