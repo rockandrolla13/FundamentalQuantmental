@@ -1,14 +1,15 @@
 # Production build plan: the HY analyst flow
 
-Date: 2026-12-02. Use this plan on the production machine with the flow figure (`docs/writeup/figures/hy_analyst_flow.png`). Step numbers are the box numbers in the figure. The rules sit in `docs/framework.md` F14 (flow) and F15 (checks). This plan does not depend on the code layout of the research machine.
+Date: 2026-12-02. Use this plan on the production machine with two pictures: the flow figure `docs/writeup/figures/hy_flow_v3.png` (skills and one gate question per box) and the gate table `docs/writeup/figures/hy_gate_questions-1.png` to `-3.png` (all questions per step). The earlier figures `hy_flow_v2.png` and `hy_analyst_flow.png` are kept for history. Step numbers are the box numbers in the figure. The rules sit in `docs/framework.md` F14 (flow) and F15 (checks). This plan does not depend on the code layout of the research machine.
 
 ## Rules for the whole build
 
 1. Code computes every number. The model reads documents, writes the judgement fields, and cites the numbers.
 2. Each step writes one record (JSON) with `as_of`, `available_at` and its sources. The next steps read records, never prose.
 3. Build the checks first. Each step is done only when its test fails before the change and passes after it.
-4. One step per branch. Merge at 3 commits, then run the regression and smoke tests.
-5. Vendor data stays out of git.
+4. Each step ends at a gate. The step record must answer every question in its row of framework F14.14. Store the answers in the record, one field per question.
+5. One step per branch. Merge at 3 commits, then run the regression and smoke tests.
+6. Vendor data stays out of git.
 
 ## Sprint 0. Checks first (1 day)
 

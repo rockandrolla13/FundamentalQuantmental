@@ -1,6 +1,6 @@
 # Plan: improve the HY Analyst pipeline
 
-Date: 2026-12-02. Status: plan approved for writing; no code changed yet. Rules: `docs/framework.md` R11 to R14, F6.11 to F6.14, G10 to G13, F13.9 to F13.12, F14 and F15. Decision pages: `docs/decisions/2026-12-02-pipeline-review.md`, `docs/decisions/2026-12-02-street-weighting.md`. Target flow: `docs/writeup/hy_analyst_flow.tex` and its figure `docs/writeup/figures/hy_analyst_flow.png`. Sources: `research/notes/2026-12-02-pipeline-review-sources.md`.
+Date: 2026-12-02. Status: plan approved for writing; no code changed yet. Rules: `docs/framework.md` R11 to R14, F6.11 to F6.14, G10 to G13, F13.9 to F13.12, F14 and F15. Decision pages: `docs/decisions/2026-12-02-pipeline-review.md`, `docs/decisions/2026-12-02-street-weighting.md`. Target flow: `docs/writeup/hy_analyst_flow.tex`; current figure `docs/writeup/figures/hy_flow_v3.png` with skills and gate questions (framework F14.14, table `docs/writeup/figures/hy_gate_questions-*.png`). Sources: `research/notes/2026-12-02-pipeline-review-sources.md`.
 
 ## 1. The finding in one paragraph
 

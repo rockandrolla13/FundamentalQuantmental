@@ -1,0 +1,250 @@
+\documentclass[border=10pt]{standalone}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{calc,arrows.meta,fit,backgrounds}
+% ---------------------------------------------------------------- colours
+% suffix L = line, F = fill, T = text
+\definecolor{newL}{HTML}{0F6E56}\definecolor{newF}{HTML}{E1F5EE}\definecolor{newT}{HTML}{085041}
+\definecolor{chgL}{HTML}{A8650F}\definecolor{chgF}{HTML}{FAEEDA}\definecolor{chgT}{HTML}{633806}
+\definecolor{movL}{HTML}{534AB7}\definecolor{movF}{HTML}{EEEDFE}\definecolor{movT}{HTML}{3C3489}
+\definecolor{keptL}{HTML}{5F5E5A}\definecolor{keptF}{HTML}{F1EFE8}\definecolor{keptT}{HTML}{444441}
+\definecolor{ink}{HTML}{1B1B1A}\definecolor{bodyink}{HTML}{3A3A38}
+\definecolor{lineink}{HTML}{5F5E5A}\definecolor{labink}{HTML}{55544F}
+
+% ---------------------------------------------------------------- macros
+\newcommand{\tagpill}[2]{{\setlength{\fboxsep}{1.7pt}\colorbox{#1L}{\textcolor{white}{\sffamily\bfseries\fontsize{5.6}{6}\selectfont #2}}}}
+\newcommand{\TNEW}{\tagpill{new}{NEW}}
+\newcommand{\TCHG}{\tagpill{chg}{CHANGED}}
+\newcommand{\TMOV}{\tagpill{mov}{MOVED}}
+\newcommand{\TSPL}{\tagpill{mov}{SPLIT}}
+\newcommand{\TKEPT}{\tagpill{kept}{KEPT}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\Corr}{\operatorname{Corr}}
+\newcommand{\LGD}{\mathrm{LGD}}
+\newcommand{\PD}{\mathrm{PD}}
+
+
+\newcommand{\stepmeta}[3]{{\small #1\quad Change #2.\quad Source: #3.}\par\vspace{-2pt}}
+
+% figure: one step
+% #1 colour key, #2 tag, #3 number, #4 title, #5 what it does, #6 change line
+\newcommand{\stepbody}[6]{%
+  \tagpill{#1}{#2}\hspace{3.5pt}{\fontsize{8.6}{9.6}\selectfont\bfseries\color{ink}#3\hspace{4pt}#4}\par\vspace{2pt}%
+  #5\par\vspace{1.2pt}%
+  {\color{#1T}#6\par}}
+\newcommand{\stepbodynarrow}[6]{%
+  \tagpill{#1}{#2}\par\vspace{2.5pt}{\fontsize{8.6}{9.6}\selectfont\bfseries\color{ink}#3\hspace{4pt}#4\par}\vspace{2pt}%
+  #5\par\vspace{1.2pt}%
+  {\color{#1T}#6\par}}
+% background box behind a text node: #1 name, #2 colour key, #3 bottom reference
+\newcommand{\bg}[3]{\begin{scope}[on background layer]
+  \node[draw=#2L,fill=#2F,line width=0.6pt,rounded corners=2.5pt,inner sep=0pt,
+        fit={(#1T.north west) (#1T.east |- #3)}] (#1) {};\end{scope}}
+\newcommand{\WA}{5.4cm}    % column A and B
+\newcommand{\WW}{11.4cm}   % wide box
+\newcommand{\WC}{3.0cm}    % column C
+\newcommand{\WF}{15.0cm}   % full width
+\newcommand{\flowgap}{0.34}
+\newcommand{\flowfgap}{0.84}
+
+
+\definecolor{skT}{HTML}{1F4E79}\definecolor{gqT}{HTML}{8A1C1C}
+% #1-#6 as stepbody, #7 skills, #8 gate question
+\newcommand{\sv}[8]{\stepbody{#1}{#2}{#3}{#4}{#5}{#6}\vspace{1.4pt}{\color{skT}\textbf{Skills:} #7\par}\vspace{1.0pt}{\color{gqT}\textbf{Gate:} \textit{#8}\par}}
+\newcommand{\svn}[8]{\stepbodynarrow{#1}{#2}{#3}{#4}{#5}{#6}\vspace{1.4pt}{\color{skT}\textbf{Skills:} #7\par}\vspace{1.0pt}{\color{gqT}\textbf{Gate:} \textit{#8}\par}}
+\newcommand{\s}{\ \textperiodcentered\ }
+\begin{document}
+\begin{tikzpicture}[x=1cm,y=1cm,
+  txt/.style={inner sep=3.6pt,text width=#1-7.2pt,align=left,anchor=north west,
+              font={\sffamily\fontsize{7}{8.5}\selectfont\hyphenpenalty=10000 \exhyphenpenalty=10000 },text=bodyink},
+  arr/.style={-{Latex[length=4.2pt,width=3.6pt]},line width=0.6pt,draw=lineink,shorten >=0.6pt,shorten <=0.6pt},
+  lab/.style={font=\sffamily\itshape\fontsize{6.3}{7}\selectfont,text=labink,inner sep=2pt},
+  fw/.style={dash pattern=on 4pt off 2.5pt,line width=0.8pt}]
+
+% title and legend
+\node[anchor=south west,inner sep=0pt,font=\sffamily\bfseries\fontsize{11}{13}\selectfont,text=ink] at (0,0.95)
+  {HY Research Analyst: flow v3, with skills and gate questions};
+\node[anchor=south west,inner sep=0pt,font=\sffamily\fontsize{7}{8.5}\selectfont,text=bodyink] at (0,0.28)
+  {\TNEW\ new\quad\TCHG\ changed\quad\TMOV\ \TSPL\ moved or split\quad\TKEPT\ kept\quad
+   \tikz[baseline=-2.5pt]{\draw[dash pattern=on 4pt off 2.5pt,line width=0.8pt,draw=lineink](0,0)--(0.8,0);}\ firewall\quad
+   {\color{skT}\textbf{Skills}} to load\quad {\color{gqT}\textbf{Gate}} question the step must answer};
+
+% 0 universe
+\node[txt=\WF] (uniT) at (0,0) {\sv{new}{NEW}{0}{Universe screen}
+  {Spread bucket by sector grid. Sector sensitivity to the macro drivers. Picks the names and the peer buckets.}
+  {\textbf{Why:} the 2012 process started here. The run should spend time where the cycle and the spread point.}
+  {hy-macro\s credit-scenario-grid\s credit-cycle\s macro-analysis}
+  {Which sectors and spread cells justify the time, and why these names?}};
+\bg{uni}{new}{uniT.south}
+
+% 1 work order
+\node[txt=\WF] (workT) at ($(uni.south west)+(0,-\flowgap)$) {\sv{chg}{CHANGED}{1}{Work order}
+  {Loads the facts as known on the date. Runs each step in order.}
+  {\textbf{Change:} holds back the price, the spread, the agency rating and the equity price. Adds the forecast errors of the last report as facts.}
+  {querying-marketdb\s hy-model-standards}
+  {Is every field dated before the decision time, with no price or bank view in the pack?}};
+\bg{work}{chg}{workT.south}
+
+% row 1
+\node[txt=\WA] (frameT) at ($(work.south west)+(0,-\flowgap)$) {\sv{mov}{MOVED}{2}{Frame the business}
+  {What it sells, what breaks it. Archetype, peer set, breakpoints with thresholds.}
+  {\textbf{Change:} runs first. The archetype sets the add-back, claim, case and valuation rules.}
+  {credit-memo-standards\s hy-model-standards\s docs/sectors}
+  {What single variable breaks this business, and at what level?}};
+\node[txt=\WA] (ownerT) at ($(frameT.north west)+(6.0,0)$) {\sv{new}{NEW}{3}{Owner and policy}
+  {Owner, sponsor record, leverage target, payouts, M\&A.}
+  {\textbf{Why:} covers willingness, not only ability. Feeds event risk and the liability-management odds.}
+  {suria-event-driven-edge\s borrower-monitoring}
+  {What does the owner want, and has it hurt lenders before?}};
+\node[inner sep=0pt,fit=(frameT)(ownerT)] (rowa) {};
+\bg{frame}{mov}{rowa.south}\bg{owner}{new}{rowa.south}
+
+% column C
+\node[txt=\WC] (secondT) at ($(frameT.north west)+(12.0,0)$) {\svn{mov}{MOVED}{10}{Second blind view}
+  {A second agent builds its own view from the same facts, in parallel. It sees no draft.}
+  {\textbf{Change:} another model family. $K$ runs give $\sigma_{\mathrm{view}}$, the noise of the view.}
+  {orch-dispatch, then the skills of steps 2 to 9}
+  {Do the two families agree within $\sigma_{\mathrm{view}}$, and which input drives the gap?}};
+
+% row 2
+\node[txt=\WA] (normT) at ($(rowa.south west)+(0,-\flowgap)$) {\sv{chg}{CHANGED}{5}{Normalise earnings}
+  {Add-backs, earnings quality, cash.}
+  {\textbf{Change:} three EBITDA numbers (analyst, company, covenant) and free cash flow.}
+  {ebitda-addback-treatment\s quarterly-package-extraction\s hy-model-standards}
+  {Which EBITDA is real cash, and does free cash flow tie to the cash flow statement?}};
+\node[txt=\WA] (docsT) at ($(normT.north west)+(6.0,0)$) {\sv{new}{NEW}{4}{Read the documents}
+  {Entity map, guarantors, baskets, required lenders, sacred rights, calls, puts.}
+  {\textbf{Why:} sets covenant EBITDA, the room for prior-rank debt, and the spread measure.}
+  {covenant-compliance\s pdf}
+  {How much debt can rank ahead of our bond, and who can move the collateral?}};
+\node[inner sep=0pt,fit=(normT)(docsT)] (rowb) {};
+\bg{norm}{chg}{rowb.south}\bg{docs}{new}{rowb.south}
+
+% row 3
+\node[txt=\WA] (claimsT) at ($(rowb.south west)+(0,-\flowgap)$) {\sv{chg}{CHANGED}{6}{Size the claims}
+  {Rank and allowed claims, entity by entity, as of today.}
+  {\textbf{Change:} liquidity moves out. Step 9 rebuilds the claims at the default date.}
+  {credit-model-standards\s hy-model-standards}
+  {What is the allowed claim of each class, and does the sum tie to reported debt?}};
+\node[txt=\WA] (liqT) at ($(claimsT.north west)+(6.0,0)$) {\sv{mov}{SPLIT}{7}{Liquidity and the wall}
+  {Sources and uses today on both capex bases, covenant room, maturities, break-point EBITDA.}
+  {\textbf{Change:} split from step 6. Static view only. Each case computes its own path.}
+  {covenant-compliance\s borrower-monitoring}
+  {How many quarters until cash runs out on committed capex?}};
+\node[inner sep=0pt,fit=(claimsT)(liqT)] (rowc) {};
+\bg{claims}{chg}{rowc.south}\bg{liq}{mov}{rowc.south}
+
+% cases, value
+\node[txt=\WW] (casesT) at ($(rowc.south west)+(0,-\flowgap)$) {\sv{chg}{CHANGED}{8}{Build the cases}
+  {Base, management, breaker downsides, stress, an LME case when the score is 3 or more, each on a macro path.}
+  {\textbf{Change:} each case carries a probability, a liquidity path and a covenant test. The cases give PD.}
+  {credit-scenario-grid\s hy-macro\s credit-model-standards\s fed-rate-hike\s credit-cycle}
+  {Does each downside hit the breaker of step 2, and do the cases keep their order?}};
+\bg{cases}{chg}{casesT.south}
+\node[txt=\WW] (valueT) at ($(cases.south west)+(0,-\flowgap)$) {\sv{chg}{CHANGED}{9}{Value the company}
+  {Enterprise value against debt, tranche by tranche.}
+  {\textbf{Change:} claims at the default date (revolver drawn, baskets used). Gives LGD by tranche.}
+  {credit-model-standards\s hy-model-standards}
+  {What does our bond recover at default, after the revolver draw and the largest permitted LME?}};
+\bg{value}{chg}{valueT.south}
+\bg{second}{mov}{value.south}
+\node[lab,rotate=90,text=movT] at ($(second.south)+(0,2.4)$) {Parallel track: no contact before the gate};
+
+% firewall 1
+\coordinate (fwa) at ($(value.south west)+(0,-0.62*\flowfgap)$);
+\draw[fw,draw=newL] ($(fwa)+(-0.3,0)$) -- ++(15.5,0);
+\node[anchor=south west,inner sep=1.5pt,font=\sffamily\bfseries\fontsize{7.2}{8.5}\selectfont,text=newT] at ($(fwa)+(0,0.02)$)
+  {\TNEW\ \ No price, spread, agency rating or equity price is read above this line};
+\node[anchor=north west,inner sep=1.5pt,text width=9.6cm,align=left,font=\sffamily\itshape\fontsize{6.6}{8}\selectfont,text=gqT] at ($(fwa)+(0,-0.03)$)
+  {Gate: is \texttt{v\_blind} stored with a hash, did the prompt scan find no price, and did checks T1 to T8 and I1 to I4 pass?};
+
+% price, pick
+\node[txt=\WW] (priceT) at ($(value.south west)+(0,-1.6*\flowfgap)$) {\sv{chg}{CHANGED}{11}{Price the view}
+  {Own against implied: $s^{\mathrm{fair}}=\kappa\,\lambda\,\mathrm{LGD}$ against the spread, the rating bucket, the peers.}
+  {\textbf{Change:} was ``Gate and decide''. The price appears here first. A gap counts only above $\sigma_{\mathrm{view}}$.}
+  {campbell-in-search-of-distress-risk\s ilmanen-investing-amid-low-expected-returns\s chaudhary-corporate-bond-multipliers}
+  {What is the price wrong about, in one sentence, by more than $\sigma_{\mathrm{view}}$? If nothing: credit opinion, no call.}};
+\bg{price}{chg}{priceT.south}
+\node[txt=\WW] (pickT) at ($(price.south west)+(0,-\flowgap)$) {\sv{new}{NEW}{12}{Pick the bond}
+  {The tranche that carries the view: rank, entity, call constraint, curve point.}
+  {\textbf{Why:} the trade is one bond. Each call needs a catalyst date, an invalidation and a size.}
+  {suria-event-driven-edge\s drobny-inside-the-house-of-money}
+  {Which dated event closes the gap, and which observable at which level proves us wrong?}};
+\bg{pick}{new}{pickT.south}
+
+% firewall 2
+\coordinate (fwb) at ($(pick.south west)+(0,-0.62*\flowfgap)$);
+\draw[fw,draw=keptL] ($(fwb)+(-0.3,0)$) -- ++(15.5,0);
+\node[anchor=south west,inner sep=1.5pt,font=\sffamily\bfseries\fontsize{7.2}{8.5}\selectfont,text=keptT] at ($(fwb)+(0,0.02)$)
+  {\TKEPT\ \ No bank research is read above this line};
+\node[anchor=north west,inner sep=1.5pt,text width=9.6cm,align=left,font=\sffamily\itshape\fontsize{6.6}{8}\selectfont,text=gqT] at ($(fwb)+(0,-0.03)$)
+  {Gate: is \texttt{v\_pre} stored with a hash, and does the call carry a type, a catalyst, an invalidation and \texttt{replaces\_position}?};
+
+% street, critique, synthesis, postmortem
+\node[txt=\WW] (streetT) at ($(pick.south west)+(0,-1.6*\flowfgap)$) {\sv{chg}{CHANGED}{13}{Read the street}
+  {Bank research and the last recommendation. Each item typed: fact, number, opinion.}
+  {\textbf{Change:} numbers weighted against ours by record, herd and overlap; zero weight on liquidity, documents, recovery, PD. Opinions never enter the view.}
+  {research-summarizer\s bigdata-variant-perception (optional)}
+  {Which street facts did we miss, which numbers earn weight, and what does the market believe?}};
+\bg{street}{chg}{streetT.south}
+\node[txt=\WW] (criticT) at ($(street.south west)+(0,-\flowgap)$) {\sv{chg}{CHANGED}{14}{Counterparty critique}
+  {The second agent takes the other side and attacks the draft, with a recompute tool.}
+  {\textbf{Change:} its blind view exists before it reads the draft, so the draft cannot anchor it.}
+  {grilling\s ideate\s orch-dispatch}
+  {What is the strongest case for the other side, and which source supports it?}};
+\bg{critic}{chg}{criticT.south}
+\node[txt=\WW] (synthT) at ($(critic.south west)+(0,-\flowgap)$) {\sv{chg}{CHANGED}{15}{Report synthesis}
+  {The final view, with the change log.}
+  {\textbf{Change:} five reasons for a change: missed fact, wrong number, rule applied wrong, contradiction, weighted street number. Three vintages.}
+  {credit-memo-standards (structure)\s avoid-ai-writing\s generate-tex}
+  {Does every change cite one of the five reasons, and do all checks pass again?}};
+\bg{synth}{chg}{synthT.south}
+\node[txt=\WW] (postT) at ($(synth.south west)+(0,-\flowgap)$) {\sv{new}{NEW}{16}{Postmortem}
+  {Scores the cases, the calls by type, the second agent, and each bank by quantity and horizon.}
+  {\textbf{Why:} closes the loop. Scores only dates after the model cutoff.}
+  {borrower-monitoring\s repo backtest scripts}
+  {Which case came true, which forecast erred, and which rule would have caught the miss?}};
+\bg{post}{new}{postT.south}
+
+% tie-out strip
+\node[txt=\WF] (tieT) at ($(post.south west)+(0,-0.42)$) {\sv{new}{NEW}{}{\hspace{-4pt}Checks in code, after steps 5, 7, 8, 9, 13 and 15}
+  {Tie-outs T1 to T12: tranche sum, EBITDA bridge, cash, liquidity roll, waterfall, case probabilities, street weights. Economic checks I1 to I8: cases keep their order; a worse path never pays more; one liquidity answer; a short runway raises PD.}
+  {\textbf{Why:} two agents that share a wrong number cannot catch it. Code can. A failed check stops the run.}
+  {hy-model-standards\s tdd}
+  {Did every tie-out and every economic check pass at this step?}};
+\bg{tie}{new}{tieT.south}
+
+% arrows
+\draw[arr] (uni.south) -- (work.north) node[lab,midway,right]{names, peer buckets, sector drivers};
+\draw[arr] (work.south -| frame) -- (frame.north) node[lab,midway,right]{facts};
+\draw[arr] (work.south -| owner) -- (owner.north) node[lab,midway,right]{facts};
+\draw[arr] (work.south -| second) -- (second.north) node[lab,midway,right]{same facts};
+\draw[arr] (frame.south) -- (norm.north) node[lab,midway,right]{archetype, rules, peers};
+\draw[arr] (owner.south) -- (docs.north) node[lab,midway,right]{intent, event risk};
+\draw[arr] (docs.west) -- (norm.east);
+\draw[arr] (norm.south) -- (claims.north) node[lab,midway,right]{three EBITDAs, free cash};
+\draw[arr] (docs.south) -- (liq.north) node[lab,midway,right]{entity map, baskets, covenants};
+\draw[arr] (claims.south) -- (claims.south |- cases.north) node[lab,midway,right]{claims today};
+\draw[arr] (liq.south) -- (liq.south |- cases.north) node[lab,midway,right]{the wall, sources and uses};
+\draw[arr] (cases.south) -- (value.north) node[lab,midway,right]{cases with probabilities and paths};
+\draw[arr] ($(value.south west)+(10.4,0)$) -- ($(price.north west)+(10.4,0)$) node[lab,pos=0.82,right]{PD, LGD};
+\draw[arr] (price.south) -- (pick.north) node[lab,midway,right]{gaps and their noise};
+\draw[arr] ($(pick.south west)+(10.4,0)$) -- ($(street.north west)+(10.4,0)$) node[lab,pos=0.82,right]{draft};
+\draw[arr] (street.south) -- (critic.north) node[lab,midway,right]{draft and street notes};
+\draw[arr] (critic.south) -- (synth.north) node[lab,midway,right]{critique};
+\draw[arr] (synth.south) -- (post.north) node[lab,midway,right]{three vintages, change log};
+\draw[arr,draw=movL] ($(second.south west)+(0.9,0)$) |- (price.east) node[lab,pos=0.75,above,text=movT]{$\sigma_{\mathrm{view}}$};
+\draw[arr,draw=movL] ($(second.south west)+(2.1,0)$) |- (critic.east) node[lab,pos=0.75,above,text=movT]{blind view};
+\draw[arr,draw=newL] (post.west) -- ++(-0.45,0) |- (work.west);
+\node[lab,rotate=90,anchor=south,text=newT] at ($(post.west)!0.5!(work.west)+(-0.47,0)$)
+  {\textbf{NEW} loop: scores, forecast errors, and house weights feed the next run. Facts only, no old view.};
+\end{tikzpicture}
+\end{document}
